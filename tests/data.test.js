@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {points,roads,START,shortestPath,routeInstructions,getProgress,distance,clamp} from '../www/data.js';
+test('every sample point has a connected route',()=>{for(const p of points){const r=shortestPath(START,p);assert.ok(r);assert.ok(r.distance>=distance(START,p)-1e-8);assert.equal(r.path.at(-1).x,p.x);assert.equal(r.path.at(-1).y,p.y);assert.ok(routeInstructions(r.path).length)}});
+test('progress counts trackable categories only',()=>{const valid=points.filter(p=>['mission','collectible','landmark'].includes(p.type));assert.deepEqual(getProgress(points,new Set([valid[0].id,'s1','missing'])),{done:1,total:valid.length})});
+test('route can reach its own start point',()=>{const r=shortestPath(START,START);assert.equal(r.distance,0);assert.equal(routeInstructions(r.path)[0],'You are at the destination')});
+test('map boundaries and zoom clamp',()=>{assert.equal(clamp(100,0,65),65);assert.equal(clamp(-1,0,65),0);assert.equal(clamp(45,0,65),45);assert.ok(roads.some(r=>r.kind==='bridge'))});

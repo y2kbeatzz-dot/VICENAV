@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {SOURCES,sourceById,isSourceUrl} from '../www/sources.js';
+test('ATM source uses the exact provider address requested',()=>assert.equal(sourceById('atm').url,'https://www.gtabase.com/gta-6/map/?feature=atm'));
+test('all links are HTTPS and use only the known provider paths',()=>{for(const s of SOURCES){const u=new URL(s.url);assert.equal(u.protocol,'https:');assert.equal(u.hostname,'www.gtabase.com');assert.equal(u.pathname,'/gta-6/map/');assert.ok(isSourceUrl(s.url))}assert.equal(isSourceUrl('https://other.example'),false)});

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="theme-color" content="#101e24"><meta name="description" content="VICENAV — unofficial open-world map and mission companion">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+<title>VICENAV — World companion</title>
+</head>
+<body>
+<main id="app">
+<header class="brandbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">V<span>!</span></span><div><strong>VICE<span>NAV</span></strong><small>WORLD COMPANION</small></div></div>
+  <button id="worldBtn" class="world-btn" aria-label="About the demo map"><span class="live-dot"></span> DEMO WORLD <span class="chev">⌄</span></button>
+</header>
+<section id="mapPanel" class="map-panel" aria-label="Interactive world map">
+  <canvas id="world" tabindex="0" aria-label="Demo 3D world map. Arrow keys pan; plus and minus zoom. Use the controls to rotate and change tilt."></canvas>
+  <div id="markerLayer" aria-label="Map locations"></div>
+  <div class="map-vignette"></div>
+  <div class="map-header">
+    <form id="searchForm" class="search"><span data-icon="search"></span><input id="search" autocomplete="off" placeholder="Find a mission or location" aria-label="Search locations"><button type="button" id="clearSearch" class="icon-btn" aria-label="Clear search" hidden>×</button><button id="filterBtn" class="icon-btn filter" type="button" aria-label="Map filters" aria-expanded="false"><span data-icon="sliders"></span></button></form>
+    <div class="chips" id="chips" aria-label="Location filters"></div>
+    <div id="searchResults" class="search-results" hidden></div>
+    <div id="routeBanner" class="route-banner" hidden><button id="routeToggle" aria-expanded="false"><span class="route-symbol" data-icon="route"></span><span><small>NEXT UP · DEMO ROUTE</small><strong id="routeHeadline"></strong><small id="routeStats"></small></span><span class="down" data-icon="chevron"></span></button><div id="routeSteps" hidden><ol></ol><button id="stopRoute" class="quiet-btn">Clear route</button></div></div>
+  </div>
+  <div class="map-tools">
+    <button id="compass" title="Reset north" aria-label="Reset north"><span class="compass"><i></i><b>N</b></span></button>
+    <button id="recenter" title="Recenter map" aria-label="Recenter map"><span data-icon="locate"></span></button>
+    <div class="tool-line"></div>
+    <button id="zoomIn" aria-label="Zoom in"><span data-icon="plus"></span></button>
+    <button id="zoomOut" aria-label="Zoom out"><span data-icon="minus"></span></button>
+    <div class="tool-line"></div>
+    <button id="rotate" aria-label="Rotate map 30 degrees"><span data-icon="rotate"></span></button>
+    <button id="tilt" aria-label="Map tilt" aria-expanded="false">3D</button>
+  </div>
+  <div id="tiltPanel" class="tilt-panel" hidden><span class="eyebrow">MAP PITCH</span><strong><output id="tiltValue">50°</output></strong><div class="tilt-presets"><button data-pitch="0">2D</button><button data-pitch="30">30°</button><button data-pitch="50">50°</button><button data-pitch="65">65°</button></div><label class="fine-tilt">Fine adjust<input id="pitchRange" type="range" min="0" max="65" value="50" aria-label="Map pitch in degrees"></label></div>
+  <div class="map-bottom"><span id="scale">500 m</span><span>ILLUSTRATIVE MAP · NOT GAME DATA</span></div>
+</section>
+<aside class="panel" id="panel">
+  <div class="sheet-grip"><button id="sheetGrip" aria-label="Expand or collapse location panel" aria-expanded="false"><span></span></button></div>
+  <div id="panelContent"></div>
+</aside>
+<nav class="bottom-nav" aria-label="Main navigation">
+  <button data-tab="map" class="active"><span data-icon="map"></span><span>Map</span></button>
+  <button data-tab="guide"><span data-icon="globe"></span><span>Game map</span></button>
+  <button data-tab="quests"><span data-icon="flag"></span><span>Quests</span></button>
+  <button data-tab="saved"><span data-icon="bookmark"></span><span>Saved</span></button>
+  <button data-tab="progress"><span data-icon="progress"></span><span>Progress</span></button>
+</nav>
+<div id="toast" role="status"></div>
+<dialog id="modal"><div id="modalContent"></div></dialog>
+</main>
+<script type="module" src="./app.js"></script>
+</body></html>
