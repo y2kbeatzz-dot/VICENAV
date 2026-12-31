@@ -11,14 +11,14 @@ An independent mobile companion for GTA VI players, created by **Ksyusha (Ксю
 
 ## Download VICENAV
 
-Version 0.3.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
+Version 0.4.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| iPhone / iPad | [VICENAV-0.3.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.3.0/VICENAV-0.3.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
-| Android | [VICENAV-0.3.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.3.0/VICENAV-0.3.0.apk) | Install the debug APK on a compatible Android device. |
+| iPhone / iPad | [VICENAV-0.4.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.4.0/VICENAV-0.4.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
+| Android | [VICENAV-0.4.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.4.0/VICENAV-0.4.0.apk) | Install the debug APK on a compatible Android device. |
 
-[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.3.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
+[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.4.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
 
 ### iOS installation
 
@@ -37,24 +37,36 @@ The IPA is an unsigned device build, not an App Store distribution. Apple signin
 
 The APK is a debug-signed standalone package, not a Play Store release.
 
-## What's new in v0.3.0 — Vice City second screen
+## What's new in v0.4.0 — Offline map packs
 
-- **The full map is home.** Native cold launch opens the original, unfiltered [GTABase interactive map](https://www.gtabase.com/gta-6/map/?), covering all categories and regions available from the provider. When you close the full-screen map, the companion returns to its map dashboard.
-- **One tap to missions.** The Missions tab and map dashboard open the provider's side-mission map and spoiler-free story mission list directly. The provider controls interactions within its own page; VICENAV cannot change its marker gestures.
-- **Independent tracking.** Add your own real-game mission or place, select its category, and check it off inside VICENAV. No GTABase or PlayStation login is needed; the tracker is local.
-- **Offline personal progress.** Add a mission, collectible, activity, stunt, vehicle, location or other item. Tap once to complete it, filter by all / to do / done and category, and resume later. Existing checklist and demo saves are retained.
-- **Vice City-inspired look.** Original sunset-pink, electric cyan and midnight-violet palette, new sunset compass icon with original palm silhouettes, clearer touch targets and spring-like menu reveal with reduced-motion support.
-- **Optional sandbox.** Existing fictional map, demo missions, waypoint and route controls remain accessible under Sandbox. They are not real game locations.
+- **Map is the home screen.** No website launches automatically. The app has its own offline map canvas, search, layers, zoom, rotation and pitch controls.
+- **Import your own authorized map.** A JSON map pack can contain an embedded raster background, land shapes, roads, 3D buildings, labels and up to 1,500 locations. The active map is saved locally.
+- **Track individual locations.** Tap a pin once, then mark it complete or undo. Mission, collectible, service, landmark, activity, stunt, vehicle and custom locations have unique IDs and persistent progress. The Missions and Progress tabs list locations from the active map.
+- **Personal pins.** Place and categorize a new location, search for it, bookmark it and track completion. Personal and imported-map pins are separated by map ID; old demo data remains intact.
+- Optional live GTABase references are under Reference. The fictional demo remains accessible from Map and Missions; its roads and mission examples are not real game data. Road routing is available only in that demo.
+- Original Vice City-inspired sunset compass icon, pink/cyan/purple theme and accessible interactions.
+
+### Import a map pack
+
+1. Obtain a map image/geometry and location coordinates you own or have permission to use.
+2. Create a version 1 JSON pack using [the fictional example](examples/fictional-map-pack.json) and the schema below.
+3. In VICENAV, tap **Map → Import map**, then select the JSON file from your device.
+4. Tap any pin to view objectives and complete it. Data persists across app restarts. The map does not need a network connection.
+5. Reimport the same pack ID and stable location IDs to retain progress. Clearing the imported map removes its locally stored geometry but retains its progress and personal pins for later reimport. Only one imported pack is installed at a time.
+
+Map coordinates are normalized to x=0–1200, y=0–1000, with the origin at the upper-left. A pack is limited to 2.5 MB (including any embedded image). Required: `version: 1`, unique `id` (letters, digits, hyphens or underscores), `name`, and `attribution`. Optional: `land` (polygons of [x,y] pairs), `roads` (polylines), `buildings` (x,y,w,d,h), `labels` (x,y,name), `points` (id,name,type,x,y, optional area/desc/steps/spoiler). For a background image, set `image` to a base64 PNG/JPEG/WebP data URL. Remote URLs, SVG and executable content are rejected. Supported point types: mission, collectible, landmark, service, activity, stunt, vehicle, custom.
+
+**No actual GTA VI map or location database is bundled.** VICENAV opens an empty personal map until you add locations or import an authorized map pack. The example is fictional.
 
 ### PlayStation compatibility
 
 This is a standalone phone companion for use alongside GTA VI on PlayStation. You mark progress manually; the app does not connect to your PSN account, read game saves, or claim to report official in-game completion statistics. Personal progress is stored by VICENAV, not the map provider.
 
-The real game map is a live reference displayed from its original hosted source, not copied or redistributed. An independent offline map of actual game geography requires an authorized map dataset; the bundled sandbox is illustrative only. Internet is required for provider pages. The local companion and checklist do not require internet after installation.
+The live provider map is available only as an optional reference. Independent game geography requires an authorized map pack. The local map, imported data, and checklist work without internet after installation.
 
 ## Build and test status
 
-Version 0.3.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
+Version 0.4.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
 
 ## Develop locally
 
@@ -95,6 +107,7 @@ Android requires the Android SDK and JDK. iOS requires macOS, Xcode and appropri
 | `www/app.js` | App interface, controls and local progress |
 | `www/style.css` | Responsive visual design |
 | `www/data.js` | Original demo road graph and sample locations |
+| `www/map-pack.js` | Validated offline map-pack import and namespaced location progress |
 | `www/map.js` | 3D projection and map gestures |
 | `www/sources.js` | Curated game-map links and URL validation |
 | `scripts/build-native.mjs` | Native asset bundling |

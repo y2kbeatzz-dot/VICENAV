@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "example-harbor",
+  "name": "Example Harbor",
+  "attribution": "Original fictional example by VICENAV; not GTA VI geography.",
+  "land": [[[120,100],[1050,100],[1120,850],[200,930],[80,580]]],
+  "roads": [[[200,250],[950,250],[950,750],[250,750],[200,250]],[[600,150],[600,850]]],
+  "buildings": [{"x":380,"y":360,"w":100,"d":110,"h":45},{"x":700,"y":380,"w":90,"d":125,"h":65}],
+  "labels": [{"x":600,"y":180,"name":"Example Harbor"}],
+  "points": [
+    {"id":"mission-1","name":"Harbor task","type":"mission","x":600,"y":500,"area":"Example Harbor","desc":"Fictional mission marker for testing.","steps":["Visit the marker","Check it off"]},
+    {"id":"collect-1","name":"Sample collectible","type":"collectible","x":450,"y":450},
+    {"id":"vehicle-1","name":"Sample vehicle","type":"vehicle","x":760,"y":450}
+  ]
+}

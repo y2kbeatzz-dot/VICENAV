@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parsePack,packPoints,packProgress,MAX_PACK_BYTES} from '../www/map-pack.js';
+const raw=readFileSync(new URL('../examples/fictional-map-pack.json',import.meta.url),'utf8');
+const fixture=()=>JSON.parse(raw);
+test('authorized pack schema validates and remains serializable offline',()=>{const p=parsePack(raw);assert.equal(p.points.length,3);assert.equal(p.buildings.length,2);assert.deepEqual(parsePack(JSON.stringify(p)),p)});
+test('progress uses stable pack-specific IDs and counts every point',()=>{const p=packPoints(parsePack(raw));assert.equal(p[0].id,'pack:example-harbor:mission-1');assert.deepEqual(packProgress(p,new Set([p[0].id])),{total:3,done:1});const another=fixture();another.id='another';assert.notEqual(packPoints(parsePack(JSON.stringify(another)))[0].id,p[0].id)});
+test('rejects duplicate IDs, unknown types, out of bounds coordinates and invalid geometry',()=>{for(const edit of [p=>p.points.push(p.points[0]),p=>p.points[0].type='other',p=>p.points[0].x=1201,p=>p.land=[[[0,0]]],p=>p.id='demo',p=>p.version=2,p=>p.buildings[0].h=1000]){const p=fixture();edit(p);assert.throws(()=>parsePack(JSON.stringify(p)))}});
+test('rejects executable or remote image content and oversized payloads',()=>{for(const image of ['https://example.com/map.png','data:image/svg+xml;base64,AAAA','javascript:alert(1)']){const p=fixture();p.image=image;assert.throws(()=>parsePack(JSON.stringify(p)))}assert.throws(()=>parsePack(' '.repeat(MAX_PACK_BYTES+1)));assert.throws(()=>parsePack('invalid json'))});

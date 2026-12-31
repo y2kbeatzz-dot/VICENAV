@@ -3,6 +3,9 @@ export const CATEGORIES = {
   collectible:{label:'Collectibles',icon:'gem',color:'#bca6ff'},
   landmark:{label:'Landmarks',icon:'spark',color:'#64e3cb'},
   service:{label:'Services',icon:'store',color:'#f7cf74'},
+  activity:{label:'Activities',icon:'spark',color:'#ff9cc9'},
+  stunt:{label:'Stunts',icon:'route',color:'#ffb876'},
+  vehicle:{label:'Vehicles',icon:'car',color:'#62e8f4'},
   custom:{label:'Waypoints',icon:'pin',color:'#dffa84'}
 };
 export const zones=[

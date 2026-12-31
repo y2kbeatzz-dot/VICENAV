@@ -37,3 +37,5 @@
 .check-filters{display:flex;margin:14px 0;gap:8px}.check-filters button{flex:1;border:1px solid var(--line);border-radius:99px;padding:11px;color:var(--muted);font-weight:750}.check-filters button[aria-pressed=true]{background:var(--lime);color:var(--bg);border-color:var(--lime)}
 @media(max-width:760px){.real-mode{grid-template-rows:calc(58px + env(safe-area-inset-top,0px)) minmax(0,1fr) calc(68px + var(--safe))!important}.real-mode .panel{grid-row:2}.real-mode .panel #panelContent{padding:20px 16px}.real-mode .page-head h1{font-size:29px}.real-mode .bottom-nav{grid-row:3}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+.map-pack-actions{display:flex;gap:8px;margin:10px 0}.map-pack-actions button{flex:1;min-width:0;justify-content:center}.settings-row select{max-width:65%;color:inherit;background:var(--bg);border:1px solid #654260;border-radius:10px;padding:8px}.detail .actions .secondary:only-child{width:100%}

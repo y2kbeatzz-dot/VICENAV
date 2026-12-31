@@ -7,5 +7,3 @@ window.VICENAVOpenSource=async url=>{
 import '../www/app.js';
 
 window.VICENAVNative=true;
-// Open the unfiltered provider map on each cold app start; closing returns to the companion.
-requestAnimationFrame(()=>window.VICENAVOpenSource('https://www.gtabase.com/gta-6/map/?').catch(()=>{}));
