@@ -1,0 +1,65 @@
+name: Publish VICENAV v0.2.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v0.2.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: vicenav-release-v0.2.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    name: Publish verified mobile packages
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BUILD_RUN: '52903641711'
+      TAG: 'v0.2.0'
+    steps:
+      - name: Fetch the successfully built packages
+        run: |
+          gh run download "$BUILD_RUN" --repo "$REPO" --name VICENAV-Android --dir dist/android
+          gh run download "$BUILD_RUN" --repo "$REPO" --name VICENAV-iOS-unsigned --dir dist/ios
+          test -s dist/android/VICENAV-0.2.0.apk
+          test -s dist/ios/VICENAV-0.2.0-unsigned.ipa
+          unzip -tq dist/android/VICENAV-0.2.0.apk
+          unzip -tq dist/ios/VICENAV-0.2.0-unsigned.ipa
+          sha256sum dist/android/VICENAV-0.2.0.apk dist/ios/VICENAV-0.2.0-unsigned.ipa | sed -E 's#dist/(android|ios)/##' > dist/SHA256SUMS.txt
+      - name: Prepare release notes
+        run: |
+          cat > RELEASE_NOTES.md <<'EOF'
+          ## VICENAV v0.2.0
+
+          First standalone mobile release of the independent GTA VI companion.
+
+          ### What's included
+          - Live GTABase game-map guide and category shortcuts, opened in the native in-app browser.
+          - Personal game-location checklist and on-device progress.
+          - Original interactive 3D demo map, demo quests, filtering, custom waypoints and route planning.
+          - Native Android and iOS packaging.
+
+          ### Install
+          - **Android:** download the debug-signed APK and install it on a compatible device.
+          - **iPhone / iPad:** download the unsigned IPA, then sign and sideload it with your own compatible signing method.
+
+          ### Verification and limitations
+          Both mobile packages compiled successfully; unit and browser interaction tests passed. Physical-device testing remains outstanding. The built-in 3D world is a demonstration, not an exact GTA VI map. Live GTABase access requires internet.
+
+          VICENAV is independent and unofficial. The external game map is provided by GTABase.
+
+          **Creator:** Ksyusha (Ксюша)
+          EOF
+      - name: Publish GitHub release and attach both packages
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release already exists. Refusing to overwrite its assets."
+            gh release view "$TAG" --repo "$REPO"
+            exit 0
+          fi
+          gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --title "VICENAV v0.2.0 — Standalone Mobile" --notes-file RELEASE_NOTES.md --latest dist/android/VICENAV-0.2.0.apk dist/ios/VICENAV-0.2.0-unsigned.ipa dist/SHA256SUMS.txt
+          gh release view "$TAG" --repo "$REPO" --json url,tagName,isDraft,isPrerelease,assets
