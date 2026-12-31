@@ -1,6 +1,14 @@
-# VICENAV 0.7.0-alpha.1 — Native Map Preview
+# VICENAV 0.7.0-alpha.1.1 — Native Map Launch Fix
 
 **Experimental prerelease.** This is the first milestone in the larger Open UI / React Bits-inspired native rebuild, not the complete Vice Experience Update. The current stable release remains available and this preview installs under a separate application identifier. Progress from the existing app is not imported automatically.
+
+## Launch reliability hotfix
+
+- Link the Rust engine as a static iOS archive and verify no unbundled Rust dynamic-library dependency.
+- Load map data asynchronously, validate marker indices and camera state, and draw cached geometry.
+- Native iPhone simulator launch and search test before publication.
+- Android JNI fallback, asynchronous loading, and 16 KiB page-size compatibility.
+- Updates the existing native preview without resetting its stored progress.
 
 ## Included in this milestone
 

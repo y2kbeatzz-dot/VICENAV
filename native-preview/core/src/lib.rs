@@ -5,6 +5,7 @@ use std::collections::HashSet;
 /// A fixed grid per zoom band means panning cannot change each cell's representative.
 /// The selected marker always wins visually and is returned last.
 pub fn visible_pins(xys: &[f32], mask: &[u8], bounds: [f32; 4], zoom: f32, selected: i32) -> Vec<i32> {
+    if !zoom.is_finite() || zoom <= 0.0 || !bounds.iter().all(|v| v.is_finite()) || bounds[0] > bounds[2] || bounds[1] > bounds[3] { return Vec::new(); }
     let n = xys.len() / 2;
     let mut used = HashSet::new();
     let mut out = Vec::new();
@@ -40,7 +41,7 @@ mod android {
     use super::*;
     use jni::{JNIEnv, objects::{JObject,JFloatArray,JByteArray},sys::{jfloat,jint,jintArray}};
     #[no_mangle]
-    pub extern "system" fn Java_com_vicenav_preview_NativeCore_visible(mut env: JNIEnv, _: JObject, xy:JFloatArray, mask:JByteArray, min_x:jfloat,min_y:jfloat,max_x:jfloat,max_y:jfloat,zoom:jfloat,selected:jint) -> jintArray {
+    pub extern "system" fn Java_com_vicenav_preview_NativeCore_visibleNative(mut env: JNIEnv, _: JObject, xy:JFloatArray, mask:JByteArray, min_x:jfloat,min_y:jfloat,max_x:jfloat,max_y:jfloat,zoom:jfloat,selected:jint) -> jintArray {
         let result = (|| -> jni::errors::Result<_> {
             let mut points=vec![0.0;env.get_array_length(&xy)? as usize];
             env.get_float_array_region(&xy,0,&mut points)?;
@@ -66,6 +67,20 @@ mod tests {
         let xy=[10.,10.,20.,20.]; let m=[1,1];
         assert_eq!(visible_pins(&xy,&m,[0.,0.,100.,100.],12.,-1),vec![0,1]);
         assert_eq!(visible_pins(&xy,&m,[0.,0.,100.,100.],1.,1),vec![0,1]);
+    }
+    #[test] fn rejects_invalid_camera_and_preserves_valid_output() {
+        let xy=[1.,2.,90.,90.,f32::NAN,5.]; let mask=[1,1,1];
+        assert!(visible_pins(&xy,&mask,[0.,0.,100.,100.],f32::NAN,-1).is_empty());
+        assert!(visible_pins(&xy,&mask,[100.,0.,0.,100.],1.,-1).is_empty());
+        assert_eq!(visible_pins(&xy,&mask,[0.,0.,100.,100.],12.,999),vec![0,1]);
+    }
+    #[test] fn ffi_capacity_and_null_buffers() {
+        let xy=[1.,2.,9.,9.]; let mask=[1,1]; let mut out=[-1,777];
+        unsafe {
+            assert_eq!(vicenav_visible_pins(xy.as_ptr(),mask.as_ptr(),2,0.,0.,10.,10.,12.,-1,out.as_mut_ptr(),1),1);
+            assert_eq!(out,[0,777]);
+            assert_eq!(vicenav_visible_pins(std::ptr::null(),mask.as_ptr(),2,0.,0.,10.,10.,12.,-1,out.as_mut_ptr(),1),0);
+        }
     }
     #[test] fn filter_and_bounds() {
         assert_eq!(visible_pins(&[1.,2.,90.,90.],&[0,1],[0.,0.,50.,50.],12.,-1),Vec::<i32>::new());

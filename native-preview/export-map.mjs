@@ -4,6 +4,8 @@ const {id,name,attribution,land,roads,labels,points}=COMMUNITY_PACK;
 const map={id,name,attribution,land,roads,labels,points:points.map(({id,name,type,kind,x,y,area,confidence,desc})=>({id,name,type,kind,x,y,area:area||'',confidence:confidence||'',desc:desc||''}))};
 if(map.points.length<10000 || !map.land.length || !map.roads.length) throw new Error('Bundled community map incomplete');
 if(new Set(map.points.map(p=>p.id)).size!==map.points.length) throw new Error('Duplicate point identifiers');
+if(map.points.some(p=>['id','name','type','kind','area','confidence','desc'].some(k=>typeof p[k]!=='string') || !Number.isFinite(p.x) || !Number.isFinite(p.y))) throw new Error('Malformed native point');
+if([map.land,map.roads].some(shapes=>shapes.some(shape=>!Array.isArray(shape)||shape.some(v=>!Array.isArray(v)||v.length<2||!Number.isFinite(v[0])||!Number.isFinite(v[1]))))) throw new Error('Malformed map geometry');
 for(const dir of ['native-preview/ios/ViceNav/Resources','native-preview/android/app/src/main/assets']){
   await mkdir(dir,{recursive:true});
   await writeFile(dir+'/map.json',JSON.stringify(map));

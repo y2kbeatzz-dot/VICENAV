@@ -15,8 +15,32 @@ import org.json.JSONArray
 import kotlin.math.*
 
 object NativeCore {
-    init { System.loadLibrary("vicenav_core") }
-    external fun visible(xy: FloatArray, mask: ByteArray, minX: Float, minY: Float, maxX: Float, maxY: Float, zoom: Float, selected: Int): IntArray
+    private var nativeAvailable = try { System.loadLibrary("vicenav_core"); true } catch (e: LinkageError) { false } catch (e: SecurityException) { false }
+    private external fun visibleNative(xy: FloatArray, mask: ByteArray, minX: Float, minY: Float, maxX: Float, maxY: Float, zoom: Float, selected: Int): IntArray?
+    fun visible(xy:FloatArray,mask:ByteArray,minX:Float,minY:Float,maxX:Float,maxY:Float,zoom:Float,selected:Int):IntArray {
+        val n=xy.size/2
+        if(!listOf(minX,minY,maxX,maxY,zoom).all{it.isFinite()} || minX>maxX || minY>maxY) return IntArray(0)
+        if(nativeAvailable) {
+            try {
+                val result=visibleNative(xy,mask,minX,minY,maxX,maxY,zoom,selected)
+                if(result!=null && result.all{it in 0 until n}) return result
+                nativeAvailable=false
+            } catch(e:LinkageError) { nativeAvailable=false } catch(e:Exception) { nativeAvailable=false }
+        }
+        val cell=when {zoom>=12f->0f;zoom>=6f->8f;zoom>=3f->18f;zoom>=1.5f->36f;else->72f}
+        val used=HashSet<Long>()
+        val out=ArrayList<Int>()
+        fun inside(i:Int):Boolean { val x=xy[i*2];val y=xy[i*2+1];return x.isFinite()&&y.isFinite()&&x>=minX&&x<=maxX&&y>=minY&&y<=maxY }
+        for(i in 0 until n) {
+            if(i==selected || mask.getOrNull(i)?.toInt()!=1)continue
+            val x=xy[2*i];val y=xy[2*i+1]
+            if(!x.isFinite()||!y.isFinite())continue
+            if(cell>0f) {val key=(floor(x/cell).toLong() shl 32) xor (floor(y/cell).toLong() and 0xffffffffL);if(!used.add(key))continue}
+            if(inside(i))out.add(i)
+        }
+        if(selected in 0 until n && inside(selected))out.add(selected)
+        return out.toIntArray()
+    }
 }
 data class Place(val id:String,val name:String,val type:String,val area:String,val desc:String,val x:Float,val y:Float)
 data class District(val name:String,val x:Float,val y:Float)
@@ -55,7 +79,18 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         window.statusBarColor=NIGHT;window.navigationBarColor=NIGHT
-        world=try{World.load(this)}catch(e:Exception){setContentView(text("Map unavailable. Reinstall the verified preview.",18f));return}
+        setContentView(FrameLayout(this).apply{setBackgroundColor(NIGHT);addView(text("Loading offline map…",18f),FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))})
+        Thread {
+            val loaded=try { World.load(applicationContext) } catch(e:Exception) { null }
+            runOnUiThread {
+                if(isDestroyed || isFinishing)return@runOnUiThread
+                if(loaded==null || loaded.points.isEmpty()) {setContentView(text("Map unavailable. Reinstall the verified preview.",18f));return@runOnUiThread}
+                world=loaded
+                showMap()
+            }
+        }.start()
+    }
+    private fun showMap(){
         done.addAll(getSharedPreferences("preview",MODE_PRIVATE).getStringSet("completed",emptySet())?:emptySet())
         val root=FrameLayout(this).apply{setBackgroundColor(NIGHT);setOnApplyWindowInsetsListener{v,insets->v.setPadding(0,insets.systemWindowInsetTop,0,insets.systemWindowInsetBottom);insets}}
         map=WorldView(this,world,done){i->select(i)}
@@ -89,8 +124,8 @@ class MainActivity : Activity() {
         }
     }
     private fun select(i:Int){
-        selected=i;map.select(i)
-        if(i<0){detail.visibility=View.GONE;return}
+        selected=if(i in world.points.indices)i else -1;map.select(selected)
+        if(selected<0){detail.visibility=View.GONE;return}
         val p=world.points[i];detail.removeAllViews();detail.visibility=View.VISIBLE
         val header=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
         header.addView(text(p.name,22f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
@@ -111,7 +146,7 @@ class MainActivity : Activity() {
         val dlg=AlertDialog.Builder(this).setTitle("Explore").setView(wrap).setNegativeButton("Close",null).create()
         fun update(){val q=input.text.toString();val results=world.points.indices.asSequence().filter{world.points[it].name.contains(q,true)||world.points[it].area.contains(q,true)}.take(120).toList()
             list.adapter=ArrayAdapter(this,android.R.layout.simple_list_item_1,results.map{world.points[it].name+" • "+world.points[it].area})
-            list.setOnItemClickListener{_,_,position,_->dlg.dismiss();select(results[position])}}
+            list.setOnItemClickListener{_,_,position,_->dlg.dismiss();results.getOrNull(position)?.let{select(it)}}}
         input.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){update()};override fun afterTextChanged(s:Editable?){}})
         update();dlg.show()
     }
@@ -134,20 +169,20 @@ private class WorldView(context:Context,private val world:World,private val done
     private val pinch=ScaleGestureDetector(context,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){override fun onScale(detector:ScaleGestureDetector):Boolean{zoomBy(detector.scaleFactor);return true}})
     private val gesture=GestureDetector(context,object:GestureDetector.SimpleOnGestureListener(){
         override fun onDown(e:MotionEvent)=true
-        override fun onScroll(e1:MotionEvent?,e2:MotionEvent,dx:Float,dy:Float):Boolean{if(!pinch.isInProgress){centerX=(centerX+dx/scale()).coerceIn(-100f,1300f);centerY=(centerY+dy/scale()).coerceIn(-100f,1100f);invalidate()};return true}
+        override fun onScroll(e1:MotionEvent?,e2:MotionEvent,dx:Float,dy:Float):Boolean{if(!pinch.isInProgress && scale().isFinite() && scale()>0f && dx.isFinite() && dy.isFinite()){centerX=(centerX+dx/scale()).coerceIn(-100f,1300f);centerY=(centerY+dy/scale()).coerceIn(-100f,1100f);invalidate()};return true}
         override fun onSingleTapUp(e:MotionEvent):Boolean{val id=indices.minByOrNull{val point=world.points[it];hypot(sx(point.x)-e.x,sy(point.y)-e.y)}
             if(id!=null && hypot(sx(world.points[id].x)-e.x,sy(world.points[id].y)-e.y)<26*d)onSelect(id) else onSelect(-1);performClick();return true}
     })
     init{contentDescription="Offline map. Search locations from the main toolbar.";isClickable=true}
     override fun performClick():Boolean{super.performClick();return true}
     override fun onTouchEvent(e:MotionEvent):Boolean{pinch.onTouchEvent(e);gesture.onTouchEvent(e);return true}
-    fun zoomBy(mult:Float){zoom=(zoom*mult).coerceIn(0.65f,18f);invalidate()}
+    fun zoomBy(mult:Float){if(!mult.isFinite() || mult<=0f)return;zoom=(zoom*mult).coerceIn(0.65f,18f);invalidate()}
     fun reset(){centerX=600f;centerY=500f;zoom=1f;invalidate()}
     fun setFilter(kind:String){mask=ByteArray(world.points.size){if(kind=="All"||world.points[it].type==kind)1 else 0};selected=-1;invalidate()}
-    fun select(i:Int){selected=i;if(i>=0){centerX=world.points[i].x;centerY=world.points[i].y};invalidate()}
+    fun select(i:Int){selected=if(i in world.points.indices)i else -1;if(selected>=0){centerX=world.points[selected].x;centerY=world.points[selected].y};invalidate()}
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas);canvas.drawColor(NIGHT)
-        val s=scale();if(s<=0)return
+        val s=scale();if(!s.isFinite() || s<=0f)return
         canvas.save();canvas.translate(width/2f,height/2f);canvas.scale(s,s);canvas.translate(-centerX,-centerY)
         p.style=Paint.Style.FILL;p.color=Color.rgb(31,49,59);landPaths.forEach{canvas.drawPath(it,p)}
         p.style=Paint.Style.STROKE;p.strokeWidth=0.7f/s;p.color=0x4442E0E2;landPaths.forEach{canvas.drawPath(it,p)}

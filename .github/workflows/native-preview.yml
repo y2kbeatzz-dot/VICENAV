@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  PREVIEW_TAG: v0.7.0-alpha.1
+  PREVIEW_TAG: v0.7.0-alpha.1.1
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -52,6 +52,7 @@ jobs:
           export ANDROID_NDK_PATH="$ANDROID_NDK_HOME"
           export NDK_HOME="$ANDROID_NDK_HOME"
           test -f "$ANDROID_NDK_HOME/source.properties"
+          export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
           cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release
           for abi in arm64-v8a armeabi-v7a x86_64; do
             test -s "../android/app/src/main/jniLibs/$abi/libvicenav_core.so"
@@ -66,7 +67,7 @@ jobs:
             test -s "/tmp/vicenav-$abi.so"
           done
           mkdir -p release
-          cp "$APK" release/VICENAV-0.7.0-alpha.1.apk
+          cp "$APK" release/VICENAV-0.7.0-alpha.1.1.apk
       - uses: actions/upload-artifact@v4
         with:
           name: preview-android
@@ -100,9 +101,33 @@ jobs:
         run: |
           xcodebuild -project ViceNav.xcodeproj -scheme ViceNav -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
           mkdir -p ../../release/Payload
-          cp -R build/Build/Products/Release-iphoneos/VICENAV.app ../../release/Payload/
+          APP=build/Build/Products/Release-iphoneos/VICENAV.app
+          test -s "$APP/map.json"
+          otool -L "$APP/VICENAV"
+          if otool -L "$APP/VICENAV" | grep -q 'libvicenav_core'; then
+            echo "Rust engine must be statically linked, not a dylib"
+            exit 1
+          fi
+          cp -R "$APP" ../../release/Payload/
           cd ../../release
-          zip -qr VICENAV-0.7.0-alpha.1-unsigned.ipa Payload
+          zip -qr VICENAV-0.7.0-alpha.1.1-unsigned.ipa Payload
+      - name: Test iPhone launch in native simulator
+        working-directory: native-preview/ios
+        run: |
+          set -euo pipefail
+          if [ "$(uname -m)" = arm64 ]; then
+            RUST_SIM=aarch64-apple-ios-sim
+            SIM_ARCH=arm64
+          else
+            RUST_SIM=x86_64-apple-ios
+            SIM_ARCH=x86_64
+          fi
+          rustup target add "$RUST_SIM"
+          cargo build --release --target "$RUST_SIM" --manifest-path ../core/Cargo.toml
+          DEVICE=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime in sorted(devices,reverse=True) for d in devices[runtime] if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcodebuild test -project ViceNav.xcodeproj -scheme ViceNav -destination "id=$DEVICE" -derivedDataPath sim-build -parallel-testing-enabled NO RUST_TARGET="$RUST_SIM" ARCHS="$SIM_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
       - uses: actions/upload-artifact@v4
         with:
           name: preview-ios
@@ -134,4 +159,4 @@ jobs:
             echo "Prerelease already exists; not overwriting."
             exit 0
           fi
-          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.1 — Native Map Preview" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.1.1 — Native Map Launch Fix" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt

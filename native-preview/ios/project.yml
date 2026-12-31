@@ -20,10 +20,23 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: VICENAV Preview
         MARKETING_VERSION: 0.7.0
-        CURRENT_PROJECT_VERSION: 1
+        CURRENT_PROJECT_VERSION: 2
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        OTHER_LDFLAGS: "$(inherited) -lvicenav_core"
-        LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/../core/target/aarch64-apple-ios/release"
+        RUST_TARGET: aarch64-apple-ios
+        OTHER_LDFLAGS: "$(inherited) $(PROJECT_DIR)/../core/target/$(RUST_TARGET)/release/libvicenav_core.a -framework Security -framework SystemConfiguration"
         TARGETED_DEVICE_FAMILY: "1,2"
     scheme:
-      testTargets: []
+      testTargets:
+        - ViceNavUITests
+  ViceNavUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ViceNavUITests
+    dependencies:
+      - target: ViceNav
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vicenav.preview.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ViceNav
