@@ -1,0 +1,29 @@
+name: ViceNav
+options:
+  bundleIdPrefix: com.vicenav
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  ViceNav:
+    type: application
+    platform: iOS
+    sources:
+      - path: ViceNav
+        excludes:
+          - Core.h
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vicenav.preview
+        PRODUCT_NAME: VICENAV
+        SWIFT_OBJC_BRIDGING_HEADER: ViceNav/Core.h
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: VICENAV Preview
+        MARKETING_VERSION: 0.7.0
+        CURRENT_PROJECT_VERSION: 1
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        OTHER_LDFLAGS: "$(inherited) -lvicenav_core"
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/../core/target/aarch64-apple-ios/release"
+        TARGETED_DEVICE_FAMILY: "1,2"
+    scheme:
+      testTargets: []

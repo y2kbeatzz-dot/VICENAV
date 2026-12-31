@@ -1,0 +1,73 @@
+//! Deterministic world-space marker selection. No screen-space clusters or count bubbles.
+use std::collections::HashSet;
+
+/// Coordinates are in the same 1200×1000 world space as the licensed map.
+/// A fixed grid per zoom band means panning cannot change each cell's representative.
+/// The selected marker always wins visually and is returned last.
+pub fn visible_pins(xys: &[f32], mask: &[u8], bounds: [f32; 4], zoom: f32, selected: i32) -> Vec<i32> {
+    let n = xys.len() / 2;
+    let mut used = HashSet::new();
+    let mut out = Vec::new();
+    let cell = if zoom >= 12.0 { 0.0 } else if zoom >= 6.0 { 8.0 } else if zoom >= 3.0 { 18.0 } else if zoom >= 1.5 { 36.0 } else { 72.0 };
+    let inside = |x: f32, y: f32| x >= bounds[0] && y >= bounds[1] && x <= bounds[2] && y <= bounds[3];
+    for i in 0..n {
+        if mask.get(i).copied().unwrap_or(0) == 0 || i as i32 == selected { continue; }
+        let (x, y) = (xys[i*2], xys[i*2+1]);
+        if !x.is_finite() || !y.is_finite() { continue; }
+        // Pick cell representatives before viewport culling; this prevents swapping during pan.
+        if cell > 0.0 && !used.insert(((x/cell).floor() as i32, (y/cell).floor() as i32)) { continue; }
+        if inside(x,y) { out.push(i as i32); }
+    }
+    if selected >= 0 && (selected as usize) < n {
+        let i = selected as usize;
+        if inside(xys[i*2],xys[i*2+1]) { out.push(selected); }
+    }
+    out
+}
+
+/// Caller owns all buffers. Output capacity must not exceed allocated elements.
+#[no_mangle]
+pub unsafe extern "C" fn vicenav_visible_pins(xy: *const f32, mask: *const u8, n: usize, min_x: f32, min_y: f32, max_x: f32, max_y: f32, zoom: f32, selected: i32, out: *mut i32, capacity: usize) -> usize {
+    if n == 0 || capacity == 0 || xy.is_null() || mask.is_null() || out.is_null() || n > isize::MAX as usize / 8 { return 0; }
+    let indices = visible_pins(std::slice::from_raw_parts(xy,n*2),std::slice::from_raw_parts(mask,n),[min_x,min_y,max_x,max_y],zoom,selected);
+    let len = indices.len().min(capacity);
+    std::ptr::copy_nonoverlapping(indices.as_ptr(),out,len);
+    len
+}
+
+#[cfg(target_os="android")]
+mod android {
+    use super::*;
+    use jni::{JNIEnv, objects::{JObject,JFloatArray,JByteArray},sys::{jfloat,jint,jintArray}};
+    #[no_mangle]
+    pub extern "system" fn Java_com_vicenav_preview_NativeCore_visible(mut env: JNIEnv, _: JObject, xy:JFloatArray, mask:JByteArray, min_x:jfloat,min_y:jfloat,max_x:jfloat,max_y:jfloat,zoom:jfloat,selected:jint) -> jintArray {
+        let result = (|| -> jni::errors::Result<_> {
+            let mut points=vec![0.0;env.get_array_length(&xy)? as usize];
+            env.get_float_array_region(&xy,0,&mut points)?;
+            let enabled=env.convert_byte_array(mask)?;
+            let picked=visible_pins(&points,&enabled,[min_x,min_y,max_x,max_y],zoom,selected);
+            let array=env.new_int_array(picked.len() as i32)?;
+            env.set_int_array_region(&array,0,&picked)?;
+            Ok(array.into_raw())
+        })();
+        result.unwrap_or(std::ptr::null_mut())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn pan_does_not_change_representative() {
+        let xy=[10.0,10.0,20.0,20.0,100.0,100.0];
+        let m=[1,1,1];
+        assert_eq!(visible_pins(&xy,&m,[0.,0.,200.,200.],1.,-1),vec![0,2]);
+        assert_eq!(visible_pins(&xy,&m,[15.,15.,200.,200.],1.,-1),vec![2]);
+    }
+    #[test] fn high_zoom_and_selected() {
+        let xy=[10.,10.,20.,20.]; let m=[1,1];
+        assert_eq!(visible_pins(&xy,&m,[0.,0.,100.,100.],12.,-1),vec![0,1]);
+        assert_eq!(visible_pins(&xy,&m,[0.,0.,100.,100.],1.,1),vec![0,1]);
+    }
+    #[test] fn filter_and_bounds() {
+        assert_eq!(visible_pins(&[1.,2.,90.,90.],&[0,1],[0.,0.,50.,50.],12.,-1),Vec::<i32>::new());
+    }
+}

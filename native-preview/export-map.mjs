@@ -1,0 +1,15 @@
+import { mkdir, writeFile, copyFile } from 'node:fs/promises';
+import { COMMUNITY_PACK } from '../www/community-map.js';
+const {id,name,attribution,land,roads,labels,points}=COMMUNITY_PACK;
+const map={id,name,attribution,land,roads,labels,points:points.map(({id,name,type,kind,x,y,area,confidence,desc})=>({id,name,type,kind,x,y,area:area||'',confidence:confidence||'',desc:desc||''}))};
+if(map.points.length<10000 || !map.land.length || !map.roads.length) throw new Error('Bundled community map incomplete');
+if(new Set(map.points.map(p=>p.id)).size!==map.points.length) throw new Error('Duplicate point identifiers');
+for(const dir of ['native-preview/ios/ViceNav/Resources','native-preview/android/app/src/main/assets']){
+  await mkdir(dir,{recursive:true});
+  await writeFile(dir+'/map.json',JSON.stringify(map));
+}
+console.log('Exported',map.points.length,'locations',map.roads.length,'road polylines');
+
+const drawable='native-preview/android/app/src/main/res/drawable';
+await mkdir(drawable,{recursive:true});
+await copyFile('www/icon-512.png',drawable+'/ic_vicenav.png');

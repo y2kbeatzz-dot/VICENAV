@@ -1,0 +1,119 @@
+name: VICENAV native prerelease
+on:
+  push:
+    branches: ['native-preview']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PREVIEW_TAG: v0.7.0-alpha.1
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --manifest-path native-preview/core/Cargo.toml
+      - run: cargo build --release --manifest-path native-preview/core/Cargo.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node native-preview/export-map.mjs
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+          log-accepted-android-sdk-licenses: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: cargo install cargo-ndk --locked
+      - run: node native-preview/export-map.mjs
+      - name: Compile shared Rust engine for all Android ABIs
+        working-directory: native-preview/core
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs -p 26 build --release
+      - run: gradle -p native-preview/android assembleDebug
+      - run: mkdir -p release && cp native-preview/android/app/build/outputs/apk/debug/app-debug.apk release/VICENAV-0.7.0-alpha.1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-android
+          path: release/*.apk
+          if-no-files-found: error
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - run: brew install xcodegen
+      - run: node native-preview/export-map.mjs
+      - run: cargo build --release --target aarch64-apple-ios --manifest-path native-preview/core/Cargo.toml
+      - name: Generate original app icon resources
+        run: |
+          ICON=native-preview/ios/ViceNav/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$ICON"
+          printf '%s' '{"info":{"author":"xcode","version":1}}' > native-preview/ios/ViceNav/Assets.xcassets/Contents.json
+          sips -z 1024 1024 www/icon-512.png --out "$ICON/icon.png"
+          printf '%s' '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ICON/Contents.json"
+      - name: Generate native Xcode project
+        working-directory: native-preview/ios
+        run: xcodegen generate
+      - name: Build using Xcode iPhoneOS SDK
+        working-directory: native-preview/ios
+        run: |
+          xcodebuild -project ViceNav.xcodeproj -scheme ViceNav -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+          mkdir -p ../../release/Payload
+          cp -R build/Build/Products/Release-iphoneos/VICENAV.app ../../release/Payload/
+          cd ../../release
+          zip -qr VICENAV-0.7.0-alpha.1-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-ios
+          path: release/*.ipa
+          if-no-files-found: error
+  publish:
+    needs: [rust, android, ios]
+    if: github.ref == 'refs/heads/native-preview'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-android
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-ios
+          path: release
+      - name: Validate and publish prerelease only
+        run: |
+          for f in release/*.apk release/*.ipa; do test -s "$f"; unzip -tq "$f"; done
+          (cd release && sha256sum *.apk *.ipa > SHA256SUMS.txt)
+          if gh release view "$PREVIEW_TAG" >/dev/null 2>&1; then
+            echo "Prerelease already exists; not overwriting."
+            exit 0
+          fi
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.1 — Native Map Preview" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
