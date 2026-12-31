@@ -2,12 +2,14 @@
 
 **Your world. Your route.**
 
-An independent mobile companion for GTA VI players, created by **Ksyusha (Ксюша)**. Explore the live game map, organize discoveries, and keep your progress in one place.
+An independent mobile companion for GTA VI players, created by **Ksyusha (Ксюша)**. Use your phone as a second screen while playing on PlayStation or between sessions.
 
 [![Latest release](https://img.shields.io/github/v/release/y2kbeatzz-dot/VICENAV?style=flat-square&color=C6F44A&label=release)](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest)
 [![Mobile builds](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml/badge.svg)](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml)
 
-## Download VICENAV v0.2.0
+## Download VICENAV
+
+The current published downloads are v0.2.0 until the v0.3.0 mobile builds pass. [Latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest).
 
 | Platform | Download | Installation |
 | --- | --- | --- |
@@ -33,31 +35,24 @@ The IPA is an unsigned device build, not an App Store distribution. Apple signin
 
 The APK is a debug-signed standalone package, not a Play Store release.
 
-## Features
+## What's new in v0.3.0 — Vice City second screen
 
-### Game map and guides
+- **The full map is home.** Native cold launch opens the original, unfiltered [GTABase interactive map](https://www.gtabase.com/gta-6/map/?), covering all categories and regions available from the provider. When you close the full-screen map, the companion returns to its map dashboard.
+- **One tap to missions.** The Missions tab and map dashboard open the provider's side-mission map and spoiler-free story mission list directly. The provider controls interactions within its own page; VICENAV cannot change its marker gestures.
+- **Real map tracking.** Mark places found in the GTABase map itself; MyBase sign-in can synchronize provider progress across devices.
+- **Offline personal progress.** Add a mission, collectible, activity, stunt, vehicle, location or other item. Tap once to complete it, filter by all / to do / done, and resume later. Existing checklist and demo saves are retained.
+- **Vice City-inspired look.** Original sunset-pink, electric cyan and midnight-violet palette, new navigation-pin icon, clearer touch targets and spring-like menu reveal with reduced-motion support.
+- **Optional sandbox.** Existing fictional map, demo missions, waypoint and route controls remain accessible under Sandbox. They are not real game locations.
 
-- Launches into a game-map guide.
-- Opens the complete [GTABase interactive GTA VI map](https://www.gtabase.com/gta-6/map/?), including [ATM locations](https://www.gtabase.com/gta-6/map/?feature=atm).
-- Curated links for collectibles, activities, vehicles, secrets and other game-map categories.
-- Native in-app browser on iOS and Android; closing the map returns you to VICENAV.
+### PlayStation compatibility
 
-### Exploration and progress
+This is a standalone phone companion for use alongside GTA VI on PlayStation. You mark progress manually; the app does not connect to your PSN account, read game saves, or claim to report official in-game completion statistics. Map progress is managed by GTABase, while personal offline checklists are stored separately by VICENAV.
 
-- Personal game-location checklist, saved independently on the device.
-- Original interactive 3D **demo** world with terrain, procedural buildings, pan, pinch zoom, rotation, tilt, search and map filters.
-- Demo quest board, route planning, custom waypoints, saved locations, completion tracking and spoiler preferences.
-- Offline local progress, responsive mobile controls, reduced-motion support and a standalone app icon.
-
-The demo map and its sample missions are not the actual GTA VI world or verified in-game quest locations. The external GTABase map requires an internet connection. VICENAV does not import or redistribute GTABase's map tiles, location database or proprietary assets.
+The map is displayed from its original hosted source, not copied or redistributed. Internet is required for provider pages. The local companion and checklist do not require internet after installation.
 
 ## Build and test status
 
-- Android native APK compiled successfully.
-- iOS unsigned device IPA compiled successfully.
-- Unit tests passed for data, routing and provider URL validation.
-- Browser interaction tests passed.
-- Real-device testing and independent verification of the live provider map are still outstanding.
+Version 0.3.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
 
 ## Develop locally
 
@@ -106,7 +101,7 @@ Android requires the Android SDK and JDK. iOS requires macOS, Xcode and appropri
 
 ## Design references
 
-Interaction research from [21ar/open-ui](https://github.com/21ar/open-ui) informed the anchored expanding directions, favorite feedback, dismissal gestures and precision tilt controls. VICENAV adapts those principles into an original interface rather than duplicating proprietary designs or redistributing reference media.
+Interaction research from [21ar/open-ui](https://github.com/21ar/open-ui), Apple Maps reference 1552325629, informed the anchored expanding menus, dismissal and existing route sheet. Original glow, reveal and selection feedback are inspired by [React Bits](https://reactbits.dev/); the current Capacitor version implements these effects with CSS, not a bundled React Bits library. VICENAV adapts those principles into an original interface rather than duplicating proprietary designs or redistributing reference media.
 
 ## Credits and independence
 

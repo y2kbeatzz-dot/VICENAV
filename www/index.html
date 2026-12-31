@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="theme-color" content="#101e24"><meta name="description" content="VICENAV — unofficial open-world map and mission companion">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="theme-color" content="#141020"><meta name="description" content="VICENAV — unofficial open-world map and mission companion">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
 <title>VICENAV — World companion</title>
 </head>
@@ -10,7 +10,7 @@
 <main id="app">
 <header class="brandbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">V<span>!</span></span><div><strong>VICE<span>NAV</span></strong><small>WORLD COMPANION</small></div></div>
-  <button id="worldBtn" class="world-btn" aria-label="About the demo map"><span class="live-dot"></span> DEMO WORLD <span class="chev">⌄</span></button>
+  <button id="worldBtn" class="world-btn" aria-label="About VICENAV"><span class="live-dot"></span> ABOUT <span class="chev">⌄</span></button>
 </header>
 <section id="mapPanel" class="map-panel" aria-label="Interactive world map">
   <canvas id="world" tabindex="0" aria-label="Demo 3D world map. Arrow keys pan; plus and minus zoom. Use the controls to rotate and change tilt."></canvas>
@@ -40,11 +40,11 @@
   <div id="panelContent"></div>
 </aside>
 <nav class="bottom-nav" aria-label="Main navigation">
-  <button data-tab="map" class="active"><span data-icon="map"></span><span>Map</span></button>
-  <button data-tab="guide"><span data-icon="globe"></span><span>Game map</span></button>
-  <button data-tab="quests"><span data-icon="flag"></span><span>Quests</span></button>
-  <button data-tab="saved"><span data-icon="bookmark"></span><span>Saved</span></button>
+  <button data-tab="guide" class="active"><span data-icon="map"></span><span>Map</span></button>
+  <button data-tab="missions"><span data-icon="flag"></span><span>Missions</span></button>
   <button data-tab="progress"><span data-icon="progress"></span><span>Progress</span></button>
+  <button data-tab="map"><span data-icon="layers"></span><span>Sandbox</span></button>
+  <button data-tab="saved"><span data-icon="bookmark"></span><span>Saved</span></button>
 </nav>
 <div id="toast" role="status"></div>
 <dialog id="modal"><div id="modalContent"></div></dialog>

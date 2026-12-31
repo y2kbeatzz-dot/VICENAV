@@ -1,12 +1,12 @@
 {
   "name": "VICENAV",
   "short_name": "VICENAV",
-  "description": "Unofficial open-world exploration companion prototype",
+  "description": "Unofficial GTA VI second-screen companion",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101e24",
-  "theme_color": "#101e24",
+  "background_color": "#141020",
+  "theme_color": "#141020",
   "icons": [
     {
       "src": "icon-192.png",
