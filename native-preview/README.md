@@ -9,3 +9,6 @@ The iOS unsigned IPA and Android debug APK are produced by prerelease CI only wh
 
 ## Alpha 1.1 launch hotfix
 The iOS app links the Rust static archive directly, verifies the packaged map and Mach-O dependencies, and launches the app in an iPhone simulator test. Android loads the map away from the UI thread, guards the JNI bridge with a compatible Kotlin fallback, and builds the Rust engine with a 16 KiB maximum page size. Existing preview bundle IDs and completion data remain unchanged.
+
+## Alpha 3
+See [prerelease notes](PRERELEASE.md) for the upgraded map and media player. All earlier release assets remain untouched. The native Rust engine exposes a connected-road path search, marker filtering and stable representative selection.

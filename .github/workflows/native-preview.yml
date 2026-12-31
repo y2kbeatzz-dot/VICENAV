@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  PREVIEW_TAG: v0.7.0-alpha.2
+  PREVIEW_TAG: v0.7.0-alpha.3
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
             test -s "/tmp/vicenav-$abi.so"
           done
           mkdir -p release
-          cp "$APK" release/VICENAV-0.7.0-alpha.2.apk
+          cp "$APK" release/VICENAV-0.7.0-alpha.3.apk
       - uses: actions/upload-artifact@v4
         with:
           name: preview-android
@@ -110,7 +110,7 @@ jobs:
           fi
           cp -R "$APP" ../../release/Payload/
           cd ../../release
-          zip -qr VICENAV-0.7.0-alpha.2-unsigned.ipa Payload
+          zip -qr VICENAV-0.7.0-alpha.3-unsigned.ipa Payload
       - name: Test iPhone launch in native simulator
         working-directory: native-preview/ios
         run: |
@@ -159,4 +159,4 @@ jobs:
             echo "Prerelease already exists; not overwriting."
             exit 0
           fi
-          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.2 — Camera, Filters & Vice Radio" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.3 — Map & Media Studio" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt

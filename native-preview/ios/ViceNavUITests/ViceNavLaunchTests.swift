@@ -13,8 +13,18 @@ final class ViceNavLaunchTests: XCTestCase {
         app.buttons["Map filters"].tap()
         XCTAssertTrue(app.buttons["None"].waitForExistence(timeout:5))
         app.buttons["None"].tap()
+        app.buttons["Map filters"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout:5))
+        search.tap(); search.typeText("Gas stations")
+        XCTAssertTrue(app.buttons["Gas stations"].waitForExistence(timeout:5))
+        app.buttons["Gas stations"].tap()
+        app.buttons["Done"].tap()
+        app.buttons["Toggle tilted map"].tap()
+        app.buttons["Reset map"].tap()
         app.buttons["Vice Radio"].tap()
         XCTAssertTrue(app.buttons["Import audio"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Drop audio or video here"].exists)
         app.buttons["Done"].tap()
     }
 
