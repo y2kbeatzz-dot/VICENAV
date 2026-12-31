@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="theme-color" content="#141020"><meta name="description" content="VICENAV — unofficial open-world map and mission companion">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png" type="image/png"><link rel="stylesheet" href="./style.css">
 <title>VICENAV — World companion</title>
 </head>
 <body>
 <main id="app">
 <header class="brandbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">V<span>!</span></span><div><strong>VICE<span>NAV</span></strong><small>WORLD COMPANION</small></div></div>
-  <button id="worldBtn" class="world-btn" aria-label="About VICENAV"><span class="live-dot"></span> ABOUT <span class="chev">⌄</span></button>
+  <div class="brand"><img class="brand-icon" src="./icon-192.png" alt=""><div><strong>VICE<span>NAV</span></strong><small>WORLD COMPANION</small></div></div>
+  <div class="header-actions"><div id="mediaMini" hidden><button id="miniOpen" aria-label="Open now playing"><span id="miniTitle"></span></button><button id="miniPlay" aria-label="Play">▶</button></div><button id="worldBtn" class="world-btn" aria-label="About VICENAV"><span class="live-dot"></span> ABOUT <span class="chev">⌄</span></button></div>
 </header>
 <section id="mapPanel" class="map-panel" aria-label="Interactive world map">
   <canvas id="world" tabindex="0" aria-label="Demo 3D world map. Arrow keys pan; plus and minus zoom. Use the controls to rotate and change tilt."></canvas>
@@ -39,14 +39,36 @@
   <div class="sheet-grip"><button id="sheetGrip" aria-label="Expand or collapse location panel" aria-expanded="false"><span></span></button></div>
   <div id="panelContent"></div>
 </aside>
+<section id="mediaScreen" class="media-screen" hidden aria-label="Media library">
+  <div class="media-wrap">
+    <header class="media-head"><div><h1>Vice Radio</h1><p>Your music and videos, offline.</p></div><button id="mediaImport" class="media-import">＋ Add files</button></header>
+    <input id="mediaFiles" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.flac,.aac,.ogg,.mp4,.mov,.webm" multiple hidden>
+    <div class="media-feature"><div class="media-disc" aria-hidden="true"><i></i></div><div><span>LOCAL LIBRARY</span><h2>Soundtrack your drive.</h2><p id="mediaCount">No files yet</p></div></div>
+    <div class="media-library-head"><h2>Library</h2><button id="mediaFavorites" aria-pressed="false">♡ Favorites</button></div>
+    <label class="media-search-label"><span class="sr-only">Search media</span><input id="mediaSearch" type="search" placeholder="Search your files"></label>
+    <div id="mediaStatus" role="status"></div><div id="mediaList"></div>
+  </div>
+</section>
 <nav class="bottom-nav" aria-label="Main navigation">
   <button data-tab="map" class="active"><span data-icon="map"></span><span>Map</span></button>
   <button data-tab="missions"><span data-icon="flag"></span><span>Missions</span></button>
   <button data-tab="progress"><span data-icon="progress"></span><span>Progress</span></button>
   <button data-tab="guide"><span data-icon="globe"></span><span>Reference</span></button>
+  <button data-tab="media"><span data-icon="music"></span><span>Media</span></button>
   <button data-tab="saved"><span data-icon="bookmark"></span><span>Saved</span></button>
 </nav>
 <input id="packFile" type="file" accept=".json,application/json" hidden aria-label="Import map pack"><div id="toast" role="status"></div>
+<audio id="mediaAudio" preload="metadata"></audio>
+<dialog id="mediaNow" aria-labelledby="nowTitle"><div class="now-body">
+  <button id="nowClose" class="now-grip" aria-label="Collapse player"><span></span>⌄</button>
+  <div class="now-heading"><span>VICE RADIO / NOW PLAYING</span><button id="nowFavorite" aria-label="Favorite media" aria-pressed="false">♡</button></div>
+  <div id="nowArt" class="now-art"><div class="media-disc" aria-hidden="true"><i></i></div><video id="mediaVideo" playsinline preload="metadata" hidden></video></div>
+  <div class="now-name"><h2 id="nowTitle">Nothing playing</h2><p id="nowType"></p></div>
+  <input id="nowSeek" type="range" min="0" max="1" step=".1" value="0" aria-label="Playback position"><div class="now-times"><span id="nowTime">0:00</span><span id="nowDuration">0:00</span></div>
+  <div class="now-controls"><button id="nowPrev" aria-label="Previous track">⏮</button><button id="nowPlay" aria-label="Play">▶</button><button id="nowNext" aria-label="Next track">⏭</button></div>
+  <div class="now-options"><button id="nowShuffle" aria-pressed="false">⇄ Shuffle</button><button id="nowRepeat" aria-pressed="false">↻ Repeat</button></div>
+  <h3>Up next</h3><div id="nowQueue"></div><p id="nowStatus" role="status"></p>
+</div></dialog>
 <dialog id="modal"><div id="modalContent"></div></dialog>
 </main>
 <script type="module" src="./app.js"></script>

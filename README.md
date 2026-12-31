@@ -7,18 +7,18 @@ An independent mobile companion for GTA VI players, created by **Ksyusha (Ксю
 [![Latest release](https://img.shields.io/github/v/release/y2kbeatzz-dot/VICENAV?style=flat-square&color=FF83CB&label=release)](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest)
 [![Mobile builds](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml/badge.svg)](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml)
 
-<img src="www/icon-192.png" width="112" alt="VICENAV sunset compass icon">
+<img src="www/icon-192.png" width="112" alt="VICENAV 3D neon navigation icon">
 
 ## Download VICENAV
 
-Version 0.5.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
+Version 0.6.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| iPhone / iPad | [VICENAV-0.5.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.5.0/VICENAV-0.5.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
-| Android | [VICENAV-0.5.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.5.0/VICENAV-0.5.0.apk) | Install the debug APK on a compatible Android device. |
+| iPhone / iPad | [VICENAV-0.6.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.6.0/VICENAV-0.6.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
+| Android | [VICENAV-0.6.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.6.0/VICENAV-0.6.0.apk) | Install the debug APK on a compatible Android device. |
 
-[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.5.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
+[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.6.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
 
 ### iOS installation
 
@@ -37,7 +37,14 @@ The IPA is an unsigned device build, not an App Store distribution. Apple signin
 
 The APK is a debug-signed standalone package, not a Play Store release.
 
-## What's new in v0.5.0 — Bundled community map
+## What's new in v0.6.0 — Vice Radio
+
+- **In-app local media:** tap Media, then Add files to import audio or videos. Files are stored locally in the app's device storage when space is available; session-only imports are explicitly labeled. Individual files are limited to 250 MB.
+- **Now Playing:** play/pause, seek, skip, repeat, shuffle, favorites, and an upcoming queue. Pull down or use the collapse button; the header mini-player keeps playback accessible while you use the map and tracker.
+- **Open UI references:** [Music guide](https://github.com/21ar/open-ui/blob/main/guides/apps/music-131260cb/DESIGN.md), play/pause (1397339491), sheet collapse (1889105194). Adapted the visual state changes and drag behavior into VICENAV's original pink-purple design; no Apple assets or music are bundled.
+- **Privacy:** no music service login, uploads, or streams. The device's supported audio/video codecs determine whether a file plays. Playback across in-app tabs is supported; lock-screen and background playback when leaving the app are not guaranteed.
+
+## Offline map (v0.5.0)
 
 - **Map already installed.** VICENAV launches into a community-derived map of Leonida with **11,254** location records across **54** source categories, simplified coastline, and 1,449 major-road polylines. It loads from local packaged data and needs no website, account, or map import.
 - **Marker clustering and filters.** Zoom to separate grouped markers; use category and completion filters, search and bookmarks. Select a pin and complete or undo it offline.
@@ -76,7 +83,7 @@ The live provider map is available only as an optional reference. The bundled ma
 
 ## Build and test status
 
-Version 0.5.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
+Version 0.6.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
 
 ## Develop locally
 

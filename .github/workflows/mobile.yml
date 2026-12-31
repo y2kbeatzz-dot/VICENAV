@@ -41,11 +41,11 @@ jobs:
       - run: npx capacitor-assets generate --android
       - run: npx cap sync android
       - run: cd android && ./gradlew assembleDebug
-      - run: mkdir -p release && cp android/app/build/outputs/apk/debug/app-debug.apk release/VICENAV-0.5.0.apk
+      - run: mkdir -p release && cp android/app/build/outputs/apk/debug/app-debug.apk release/VICENAV-0.6.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: VICENAV-Android
-          path: release/VICENAV-0.5.0.apk
+          path: release/VICENAV-0.6.0.apk
           if-no-files-found: error
   ios:
     name: iOS unsigned IPA
@@ -67,14 +67,14 @@ jobs:
           mkdir -p release/Payload
           cp -R build/Build/Products/Release-iphoneos/App.app release/Payload/VICENAV.app
           cd release
-          zip -qr VICENAV-0.5.0-unsigned.ipa Payload
+          zip -qr VICENAV-0.6.0-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: VICENAV-iOS-unsigned
-          path: release/VICENAV-0.5.0-unsigned.ipa
+          path: release/VICENAV-0.6.0-unsigned.ipa
           if-no-files-found: error
   publish:
-    name: Publish v0.5.0 after successful mobile builds
+    name: Publish v0.6.0 after successful mobile builds
     needs: [android, ios, browser-tests]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -82,7 +82,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.5.0
+      TAG: v0.6.0
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -94,13 +94,13 @@ jobs:
           path: release/ios
       - name: Verify and publish
         run: |
-          test -s release/android/VICENAV-0.5.0.apk
-          test -s release/ios/VICENAV-0.5.0-unsigned.ipa
-          unzip -tq release/android/VICENAV-0.5.0.apk
-          unzip -tq release/ios/VICENAV-0.5.0-unsigned.ipa
+          test -s release/android/VICENAV-0.6.0.apk
+          test -s release/ios/VICENAV-0.6.0-unsigned.ipa
+          unzip -tq release/android/VICENAV-0.6.0.apk
+          unzip -tq release/ios/VICENAV-0.6.0-unsigned.ipa
           sha256sum release/android/*.apk release/ios/*.ipa | sed -E 's#release/(android|ios)/##' > release/SHA256SUMS.txt
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release already exists; refusing to overwrite.'
             exit 0
           fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VICENAV v0.5.0 — Bundled community map" --notes "11,254 bundled community location records, generalized coastline and major roads, marker clustering, category filters and local completion tracking. Adapted from Open GTA 6 Map (CC BY 4.0); not official game artwork or guaranteed complete. Manual progress only; no PlayStation save integration. iOS IPA unsigned. Creator: Ksyusha (Ксюша)." --latest release/android/*.apk release/ios/*.ipa release/SHA256SUMS.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VICENAV v0.6.0 — Vice Radio" --notes "Vice Radio local audio and video library, persistent file imports, now playing controls, mini-player, queue, shuffle and repeat. Original 3D icon and existing offline community map with 11,254 location records. Adapted from Open GTA 6 Map (CC BY 4.0); not official game artwork or guaranteed complete. Manual progress only; no PlayStation save integration. iOS IPA unsigned. Creator: Ksyusha (Ксюша)." --latest release/android/*.apk release/ios/*.ipa release/SHA256SUMS.txt
