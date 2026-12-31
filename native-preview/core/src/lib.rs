@@ -12,12 +12,12 @@ pub fn visible_pins(xys: &[f32], mask: &[u8], bounds: [f32; 4], zoom: f32, selec
     let cell = if zoom >= 12.0 { 0.0 } else if zoom >= 6.0 { 8.0 } else if zoom >= 3.0 { 18.0 } else if zoom >= 1.5 { 36.0 } else { 72.0 };
     let inside = |x: f32, y: f32| x >= bounds[0] && y >= bounds[1] && x <= bounds[2] && y <= bounds[3];
     for i in 0..n {
-        if mask.get(i).copied().unwrap_or(0) == 0 || i as i32 == selected { continue; }
+        if mask.get(i).copied().unwrap_or(0) == 0 { continue; }
         let (x, y) = (xys[i*2], xys[i*2+1]);
         if !x.is_finite() || !y.is_finite() { continue; }
         // Pick cell representatives before viewport culling; this prevents swapping during pan.
         if cell > 0.0 && !used.insert(((x/cell).floor() as i32, (y/cell).floor() as i32)) { continue; }
-        if inside(x,y) { out.push(i as i32); }
+        if i as i32 != selected && inside(x,y) { out.push(i as i32); }
     }
     if selected >= 0 && (selected as usize) < n {
         let i = selected as usize;
@@ -62,6 +62,10 @@ mod tests {
         let m=[1,1,1];
         assert_eq!(visible_pins(&xy,&m,[0.,0.,200.,200.],1.,-1),vec![0,2]);
         assert_eq!(visible_pins(&xy,&m,[15.,15.,200.,200.],1.,-1),vec![2]);
+    }
+    #[test] fn selecting_cell_representative_does_not_reveal_extra_pin() {
+        let xy=[10.,10.,20.,20.]; let m=[1,1];
+        assert_eq!(visible_pins(&xy,&m,[0.,0.,100.,100.],1.,0),vec![0]);
     }
     #[test] fn high_zoom_and_selected() {
         let xy=[10.,10.,20.,20.]; let m=[1,1];

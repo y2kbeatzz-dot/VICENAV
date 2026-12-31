@@ -10,8 +10,8 @@ android {
         applicationId = "com.vicenav.preview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.7.0-alpha.1.1"
+        versionCode = 3
+        versionName = "0.7.0-alpha.2"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     compileOptions {
