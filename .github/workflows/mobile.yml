@@ -18,8 +18,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Ensure Android platform is installed
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+          log-accepted-android-sdk-licenses: false
       - run: npm install
       - run: npm test
       - run: npm run build:native
