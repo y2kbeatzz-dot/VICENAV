@@ -4,19 +4,21 @@
 
 An independent mobile companion for GTA VI players, created by **Ksyusha (Ксюша)**. Use your phone as a second screen while playing on PlayStation or between sessions.
 
-[![Latest release](https://img.shields.io/github/v/release/y2kbeatzz-dot/VICENAV?style=flat-square&color=C6F44A&label=release)](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/y2kbeatzz-dot/VICENAV?style=flat-square&color=FF83CB&label=release)](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest)
 [![Mobile builds](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml/badge.svg)](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml)
+
+<img src="www/icon-192.png" width="112" alt="VICENAV sunset compass icon">
 
 ## Download VICENAV
 
-The current published downloads are v0.2.0 until the v0.3.0 mobile builds pass. [Latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest).
+Version 0.3.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| iPhone / iPad | [VICENAV-0.2.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.2.0/VICENAV-0.2.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
-| Android | [VICENAV-0.2.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.2.0/VICENAV-0.2.0.apk) | Install the debug APK on a compatible Android device. |
+| iPhone / iPad | [VICENAV-0.3.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.3.0/VICENAV-0.3.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
+| Android | [VICENAV-0.3.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.3.0/VICENAV-0.3.0.apk) | Install the debug APK on a compatible Android device. |
 
-[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.2.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
+[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.3.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
 
 ### iOS installation
 
@@ -39,16 +41,16 @@ The APK is a debug-signed standalone package, not a Play Store release.
 
 - **The full map is home.** Native cold launch opens the original, unfiltered [GTABase interactive map](https://www.gtabase.com/gta-6/map/?), covering all categories and regions available from the provider. When you close the full-screen map, the companion returns to its map dashboard.
 - **One tap to missions.** The Missions tab and map dashboard open the provider's side-mission map and spoiler-free story mission list directly. The provider controls interactions within its own page; VICENAV cannot change its marker gestures.
-- **Real map tracking.** Mark places found in the GTABase map itself; MyBase sign-in can synchronize provider progress across devices.
-- **Offline personal progress.** Add a mission, collectible, activity, stunt, vehicle, location or other item. Tap once to complete it, filter by all / to do / done, and resume later. Existing checklist and demo saves are retained.
-- **Vice City-inspired look.** Original sunset-pink, electric cyan and midnight-violet palette, new navigation-pin icon, clearer touch targets and spring-like menu reveal with reduced-motion support.
+- **Independent tracking.** Add your own real-game mission or place, select its category, and check it off inside VICENAV. No GTABase or PlayStation login is needed; the tracker is local.
+- **Offline personal progress.** Add a mission, collectible, activity, stunt, vehicle, location or other item. Tap once to complete it, filter by all / to do / done and category, and resume later. Existing checklist and demo saves are retained.
+- **Vice City-inspired look.** Original sunset-pink, electric cyan and midnight-violet palette, new sunset compass icon with original palm silhouettes, clearer touch targets and spring-like menu reveal with reduced-motion support.
 - **Optional sandbox.** Existing fictional map, demo missions, waypoint and route controls remain accessible under Sandbox. They are not real game locations.
 
 ### PlayStation compatibility
 
-This is a standalone phone companion for use alongside GTA VI on PlayStation. You mark progress manually; the app does not connect to your PSN account, read game saves, or claim to report official in-game completion statistics. Map progress is managed by GTABase, while personal offline checklists are stored separately by VICENAV.
+This is a standalone phone companion for use alongside GTA VI on PlayStation. You mark progress manually; the app does not connect to your PSN account, read game saves, or claim to report official in-game completion statistics. Personal progress is stored by VICENAV, not the map provider.
 
-The map is displayed from its original hosted source, not copied or redistributed. Internet is required for provider pages. The local companion and checklist do not require internet after installation.
+The real game map is a live reference displayed from its original hosted source, not copied or redistributed. An independent offline map of actual game geography requires an authorized map dataset; the bundled sandbox is illustrative only. Internet is required for provider pages. The local companion and checklist do not require internet after installation.
 
 ## Build and test status
 
