@@ -40,15 +40,33 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: cargo install cargo-ndk --locked
+      - run: cargo install cargo-ndk --version 4.1.2 --locked
       - run: node native-preview/export-map.mjs
       - name: Compile shared Rust engine for all Android ABIs
         working-directory: native-preview/core
         run: |
+          set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs -p 26 build --release
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          export ANDROID_NDK="$ANDROID_NDK_HOME"
+          export ANDROID_NDK_PATH="$ANDROID_NDK_HOME"
+          export NDK_HOME="$ANDROID_NDK_HOME"
+          test -f "$ANDROID_NDK_HOME/source.properties"
+          cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../android/app/src/main/jniLibs build --release
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            test -s "../android/app/src/main/jniLibs/$abi/libvicenav_core.so"
+          done
       - run: gradle -p native-preview/android assembleDebug
-      - run: mkdir -p release && cp native-preview/android/app/build/outputs/apk/debug/app-debug.apk release/VICENAV-0.7.0-alpha.1.apk
+      - name: Verify packaged Rust libraries and stage APK
+        run: |
+          set -euo pipefail
+          APK=native-preview/android/app/build/outputs/apk/debug/app-debug.apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -p "$APK" "lib/$abi/libvicenav_core.so" > "/tmp/vicenav-$abi.so"
+            test -s "/tmp/vicenav-$abi.so"
+          done
+          mkdir -p release
+          cp "$APK" release/VICENAV-0.7.0-alpha.1.apk
       - uses: actions/upload-artifact@v4
         with:
           name: preview-android
