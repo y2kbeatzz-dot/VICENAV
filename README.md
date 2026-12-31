@@ -1,76 +1,115 @@
 # VICENAV
 
-**Your world. Your route.** Unofficial mobile companion for GTA VI players, created by **Ksyusha (Ксюша)**.
+**Your world. Your route.**
 
-## v0.2.0 — standalone mobile companion
+An independent mobile companion for GTA VI players, created by **Ksyusha (Ксюша)**. Explore the live game map, organize discoveries, and keep your progress in one place.
 
-VICENAV launches into a game-map guide with direct access to the full [GTABase interactive GTA VI map](https://www.gtabase.com/gta-6/map/?) and its [ATM filter](https://www.gtabase.com/gta-6/map/?feature=atm), plus other curated category links. The live map belongs to GTABase and is opened in the native in-app browser when installed; it requires internet access. VICENAV is independent of GTABase and Rockstar Games and does not copy their map tiles, location database or assets.
+[![Latest release](https://img.shields.io/github/v/release/y2kbeatzz-dot/VICENAV?style=flat-square&color=C6F44A&label=release)](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest)
+[![Mobile builds](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml/badge.svg)](https://github.com/y2kbeatzz-dot/VICENAV/actions/workflows/mobile.yml)
 
-The app also offers an **original demonstration 3D world** for trying navigation mechanics, a game-location checklist you fill yourself, local bookmarks and quest progress. The demo geography and demo missions are not actual or verified GTA VI locations.
+## Download VICENAV v0.2.0
 
-### Included
+| Platform | Download | Installation |
+| --- | --- | --- |
+| iPhone / iPad | [VICENAV-0.2.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.2.0/VICENAV-0.2.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
+| Android | [VICENAV-0.2.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.2.0/VICENAV-0.2.0.apk) | Install the debug APK on a compatible Android device. |
 
-- Native application shell for iOS and Android with assets bundled on-device.
-- Full external game map plus ATM, collectible, secret and vehicle category shortcuts.
-- Game checklist saved on the device, independent of the external provider.
-- Original 3D demonstration map with procedural buildings, terrain, pan, pinch zoom, rotation, pitch, search and map filters.
-- Demo route planning, quest board, save and completion states, progress tracking, custom waypoints and spoiler preferences.
-- Responsive mobile layout, keyboard alternatives, reduced-motion support, icon and installation manifest.
+[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.2.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
 
-## Installable mobile builds
+### iOS installation
 
-GitHub Actions workflow **Standalone mobile builds** produces two downloadable artifacts from the main branch:
+1. Download the unsigned IPA.
+2. Open Sideloadly on your Mac or Windows computer.
+3. Connect your iPhone or iPad, select the IPA and your Apple ID, then start signing and installation.
+4. If prompted by iOS, enable Developer Mode and trust the developer profile.
 
-- `VICENAV-Android`: Android debug APK; install after permitting installation from the relevant trusted source.
-- `VICENAV-iOS-unsigned`: unsigned device IPA; sign with an Apple ID/device using a compatible sideloading workflow or use Xcode signing. It is not an App Store-ready signed distribution.
+The IPA is an unsigned device build, not an App Store distribution. Apple signing and device requirements apply.
 
-Visit the repository's **Actions** tab to see the build status and retrieve successfully produced artifacts. Native builds require successful CI execution.
+### Android installation
 
-## Run the web prototype
+1. Download the APK directly from the release.
+2. Open the downloaded package on your phone.
+3. If prompted, allow installation from the trusted app used to open the package.
 
-Node.js 20+ and Python 3 are sufficient for the browser demo and unit tests.
+The APK is a debug-signed standalone package, not a Play Store release.
+
+## Features
+
+### Game map and guides
+
+- Launches into a game-map guide.
+- Opens the complete [GTABase interactive GTA VI map](https://www.gtabase.com/gta-6/map/?), including [ATM locations](https://www.gtabase.com/gta-6/map/?feature=atm).
+- Curated links for collectibles, activities, vehicles, secrets and other game-map categories.
+- Native in-app browser on iOS and Android; closing the map returns you to VICENAV.
+
+### Exploration and progress
+
+- Personal game-location checklist, saved independently on the device.
+- Original interactive 3D **demo** world with terrain, procedural buildings, pan, pinch zoom, rotation, tilt, search and map filters.
+- Demo quest board, route planning, custom waypoints, saved locations, completion tracking and spoiler preferences.
+- Offline local progress, responsive mobile controls, reduced-motion support and a standalone app icon.
+
+The demo map and its sample missions are not the actual GTA VI world or verified in-game quest locations. The external GTABase map requires an internet connection. VICENAV does not import or redistribute GTABase's map tiles, location database or proprietary assets.
+
+## Build and test status
+
+- Android native APK compiled successfully.
+- iOS unsigned device IPA compiled successfully.
+- Unit tests passed for data, routing and provider URL validation.
+- Browser interaction tests passed.
+- Real-device testing and independent verification of the live provider map are still outstanding.
+
+## Develop locally
+
+Requirements: Node.js 20+, Python 3, and npm.
 
 ```sh
+npm install
 npm test
 npm start
 ```
 
-Open http://localhost:8080. A PWA can be installed from an HTTPS host; the packaged native version does not require the browser tab.
+Open `http://localhost:8080`.
 
-## Build native locally
+To run browser interaction tests, install Playwright and Chromium according to the project workflow, then run:
 
 ```sh
-npm install
+node tests/browser.test.cjs
+```
+
+### Native builds
+
+```sh
 npm run build:native
 npx cap add android
-npx cap add ios --packagemanager SPM
+npx cap add ios
 npx capacitor-assets generate
 npm run sync
 npx cap open android
 npx cap open ios
 ```
 
-Android requires the SDK and JDK; iOS requires macOS and Xcode. The native bundle uses Capacitor's Browser plugin for the provider map, preserving the local application state when the map is dismissed. No unverified direct import or offline copy of GTABase is attempted.
+Android requires the Android SDK and JDK. iOS requires macOS, Xcode and appropriate signing; the iOS project uses the CocoaPods integration. The native bundle uses Capacitor's Browser plugin and packages the local app assets.
 
-## Project files
+## Project structure
 
-- `www/data.js`: original demo road graph and locations.
-- `www/map.js`: 3D projection and gesture handling.
-- `www/sources.js`: curated provider links with exact URL allowlist.
-- `www/app.js`, `www/style.css`: app interface and local progress.
-- `scripts/build-native.mjs`: native web asset bundling.
-- `tests/`: routing, progress, source URL validation and browser UI tests.
-- `.github/workflows/mobile.yml`: Android and iOS package automation.
+| Path | Purpose |
+| --- | --- |
+| `www/app.js` | App interface, controls and local progress |
+| `www/style.css` | Responsive visual design |
+| `www/data.js` | Original demo road graph and sample locations |
+| `www/map.js` | 3D projection and map gestures |
+| `www/sources.js` | Curated game-map links and URL validation |
+| `scripts/build-native.mjs` | Native asset bundling |
+| `tests/` | Unit and browser interaction tests |
+| `.github/workflows/mobile.yml` | Android and iOS build automation |
 
-## Open UI reference study
+## Design references
 
-Studied `21ar/open-ui` AI.md, Apple Maps, Music, and Apple Podcasts app guides and sampled video frames for these references:
+Interaction research from [21ar/open-ui](https://github.com/21ar/open-ui) informed the anchored expanding directions, favorite feedback, dismissal gestures and precision tilt controls. VICENAV adapts those principles into an original interface rather than duplicating proprietary designs or redistributing reference media.
 
-- **1552325629** — anchored expanding directions.
-- **1352194170** — favorite feedback for bookmarks.
-- **1889105194** — drag-to-dismiss content sheet.
-- **1594240226** — discrete presets and continuous precision adjustment for the 3D tilt.
+## Credits and independence
 
-VICENAV adapts these interaction principles into its own original design rather than copying their proprietary interfaces. No reference media is redistributed.
+**Creator:** Ksyusha (Ксюша)
 
-For UI tests, install Playwright and Chromium, then run `node tests/browser.test.cjs`. Device builds and real provider access require separate end-to-end verification.
+GTABase provides the external interactive game map. VICENAV is an unofficial independent companion and is not affiliated with, endorsed by or sponsored by Rockstar Games, Take-Two Interactive or GTABase. All third-party names and trademarks belong to their respective owners.
