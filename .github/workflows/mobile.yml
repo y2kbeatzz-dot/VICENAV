@@ -18,7 +18,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Ensure Android platform is installed
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - run: npm install
       - run: npm test
       - run: npm run build:native
@@ -43,12 +44,12 @@ jobs:
       - run: npm install
       - run: npm test
       - run: npm run build:native
-      - run: npx cap add ios --packagemanager SPM
+      - run: npx cap add ios
       - run: npx capacitor-assets generate --ios
       - run: npx cap sync ios
       - name: Build unsigned device package
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
           mkdir -p release/Payload
           cp -R build/Build/Products/Release-iphoneos/App.app release/Payload/VICENAV.app
           cd release
