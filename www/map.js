@@ -22,7 +22,7 @@ export class WorldMap{
  unproject(x,y){const dx=(x-this.cx)/this.s,dy=(y-this.cy)/this.s/this.cp;return{x:this.center.x+dx*this.cos+dy*this.sin,y:this.center.y-dx*this.sin+dy*this.cos}}
  shape(points,fill,stroke,width=1){const c=this.ctx;c.beginPath();points.forEach((p,i)=>{const q=this.project(p[0],p[1],p[2]||0);i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)});c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
  line(points,color,width){const c=this.ctx;c.beginPath();points.forEach((p,i)=>{const q=this.project(p.x,p.y,p.z||0);i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)});c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.stroke()}
- draw(){this.size();if(!this.w||!this.h)return;const c=this.ctx;c.fillStyle=this.pack?'#211b33':'#153b46';c.fillRect(0,0,this.w,this.h);
+ draw(){this.size();if(!this.w||!this.h)return;const c=this.ctx;c.fillStyle=this.pack?'#181b35':'#153b46';c.fillRect(0,0,this.w,this.h);
  for(let x=-600;x<1800;x+=100)this.line([{x,y:-600},{x,y:1800}],this.pack?'#734a7950':'#2c58624a',.65);
  for(let y=-600;y<1800;y+=100)this.line([{x:-600,y},{x:1800,y}],this.pack?'#734a7950':'#2c58624a',.65);
  if(this.pack){this.drawPack();this.onDraw?.(this);return}
@@ -40,18 +40,18 @@ export class WorldMap{
  this.onDraw?.(this);}
  setPack(pack){this.pack=pack;this.image=null;if(pack?.image){const img=new Image();img.onload=()=>{if(this.pack===pack){this.image=img;this.invalidate()}};img.src=pack.image}this.reset()}
  drawPack(){const c=this.ctx,p=this.pack;if(this.image){const a=this.project(0,0),b=this.project(1200,0),d=this.project(0,1000);c.save();c.transform((b.x-a.x)/1200,(b.y-a.y)/1200,(d.x-a.x)/1000,(d.y-a.y)/1000,a.x,a.y);c.drawImage(this.image,0,0,1200,1000);c.restore()}
- for(const polygon of p.land)this.shape(polygon,'#48645d','#a17d99',2);
- for(const r of p.roads)this.line(r.map(([x,y])=>({x,y})),'#e1b9d5',Math.max(1,5*this.s));
+ for(const polygon of p.land)this.shape(polygon,'#3d3857','#a569a2',1.2);
+ for(const r of p.roads)this.line(r.map(([x,y])=>({x,y})),'#9d799f',Math.max(.65,1.1*this.s));
  const sorted=p.buildings.slice().sort((a,b)=>this.project(a.x,a.y).y-this.project(b.x,b.y).y);
  for(const b of sorted){const pts=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.d],[b.x,b.y+b.d]];if(this.pitch>1)for(let i=0;i<4;i++){const a=pts[i],d=pts[(i+1)%4];this.shape([[...a,0],[...d,0],[...d,b.h],[...a,b.h]],'#5b4265','#392f4e',.8)}this.shape(pts.map(a=>[...a,b.h]),'#d5a9c5','#795a85',.8)}
  for(const l of p.labels){const q=this.project(l.x,l.y);c.font='700 12px system-ui';c.textAlign='center';c.strokeStyle='#201b32';c.lineWidth=3;c.strokeText(l.name,q.x,q.y);c.fillStyle='#fff1f7';c.fillText(l.name,q.x,q.y)}
  }
  invalidate(){if(!this.raf)this.raf=requestAnimationFrame(()=>{this.raf=0;this.draw()})}
  pan(dx,dy){if(!this.s)return;const d=this.unproject(this.cx-dx,this.cy-dy);this.center.x=clamp(d.x,-200,1400);this.center.y=clamp(d.y,-200,1200);this.invalidate()}
- zoomBy(r){this.zoom=clamp(this.zoom*r,.48,3.7);this.invalidate()}
+ zoomBy(r){this.zoom=clamp(this.zoom*r,.48,this.pack?.id==='community-leonida'?24:3.7);this.invalidate()}
  setPitch(v){this.pitch=clamp(v,0,65);this.invalidate()}
  centerOn(p){this.center={x:p.x,y:p.y};this.invalidate()}
- reset(){this.center=this.pack?{x:600,y:500}:{x:530,y:475};this.zoom=this.pack?.id==='personal'?0.85:1.1;this.yaw=this.pack?0:-.16;this.pitch=this.pack?0:50;this.invalidate()}
+ reset(){this.center=this.pack?{x:600,y:500}:{x:530,y:475};this.zoom=this.pack?.id==='personal'||this.pack?.id==='community-leonida'?0.85:1.1;this.yaw=this.pack?0:-.16;this.pitch=this.pack?0:50;this.invalidate()}
  bind(){let last=null,moved=false,initial=null;const local=e=>({x:e.offsetX,y:e.offsetY});this.canvas.addEventListener('pointerdown',e=>{this.canvas.setPointerCapture(e.pointerId);this.drag.set(e.pointerId,local(e));if(this.drag.size===1){last=local(e);initial=last;moved=false}else moved=true});
  this.canvas.addEventListener('pointermove',e=>{if(!this.drag.has(e.pointerId))return;const before=[...this.drag.values()];this.drag.set(e.pointerId,local(e));const after=[...this.drag.values()];if(after.length===1){const p=after[0];if(!last)last=p;if(Math.hypot(p.x-initial.x,p.y-initial.y)>5)moved=true;if(moved)this.pan(p.x-last.x,p.y-last.y);last=p}else if(after.length===2){const metric=arr=>({len:Math.hypot(arr[0].x-arr[1].x,arr[0].y-arr[1].y),a:Math.atan2(arr[1].y-arr[0].y,arr[1].x-arr[0].x),x:(arr[0].x+arr[1].x)/2,y:(arr[0].y+arr[1].y)/2});const a=metric(before),b=metric(after);if(a.len>3)this.zoomBy(b.len/a.len);this.yaw+=b.a-a.a;this.pan(b.x-a.x,b.y-a.y);this.invalidate();moved=true}});
  const end=(e,cancel)=>{if(!this.drag.has(e.pointerId))return;this.drag.delete(e.pointerId);if(!this.drag.size&&!moved&&!cancel){const p=local(e);this.onTap?.(this.unproject(p.x,p.y))}last=[...this.drag.values()][0]||null;if(!this.drag.size)initial=null};this.canvas.addEventListener('pointerup',e=>end(e,false));this.canvas.addEventListener('pointercancel',e=>end(e,true));

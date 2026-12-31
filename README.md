@@ -11,14 +11,14 @@ An independent mobile companion for GTA VI players, created by **Ksyusha (Ксю
 
 ## Download VICENAV
 
-Version 0.4.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
+Version 0.5.0 is published automatically after the interaction tests and both native builds succeed. If the new release is still building, [latest release](https://github.com/y2kbeatzz-dot/VICENAV/releases/latest) provides the previous stable version.
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| iPhone / iPad | [VICENAV-0.4.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.4.0/VICENAV-0.4.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
-| Android | [VICENAV-0.4.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.4.0/VICENAV-0.4.0.apk) | Install the debug APK on a compatible Android device. |
+| iPhone / iPad | [VICENAV-0.5.0-unsigned.ipa](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.5.0/VICENAV-0.5.0-unsigned.ipa) | Sign and sideload with Sideloadly, or build and sign using Xcode. |
+| Android | [VICENAV-0.5.0.apk](https://github.com/y2kbeatzz-dot/VICENAV/releases/download/v0.5.0/VICENAV-0.5.0.apk) | Install the debug APK on a compatible Android device. |
 
-[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.4.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
+[Release notes and all downloads](https://github.com/y2kbeatzz-dot/VICENAV/releases/tag/v0.5.0) · [Build history](https://github.com/y2kbeatzz-dot/VICENAV/actions)
 
 ### iOS installation
 
@@ -37,7 +37,17 @@ The IPA is an unsigned device build, not an App Store distribution. Apple signin
 
 The APK is a debug-signed standalone package, not a Play Store release.
 
-## What's new in v0.4.0 — Offline map packs
+## What's new in v0.5.0 — Bundled community map
+
+- **Map already installed.** VICENAV launches into a community-derived map of Leonida with **11,254** location records across **54** source categories, simplified coastline, and 1,449 major-road polylines. It loads from local packaged data and needs no website, account, or map import.
+- **Marker clustering and filters.** Zoom to separate grouped markers; use category and completion filters, search and bookmarks. Select a pin and complete or undo it offline.
+- **Source transparency.** Names, coordinates, categories and confidence are from the community project, not an official game dataset. Community locations may be approximate or missing; story missions are not automatically populated. No Rockstar map art, screenshots, icon assets or game models are included.
+
+### Licensed map data
+
+Map data from [Open GTA 6 Map (fbritoferreira and contributors)](https://github.com/fbritoferreira/gta6), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). VICENAV normalized coordinates, grouped categories, retained factual location names/areas/confidence, and generalized the community coastline and major-road polylines. Its map rendering and interface are original. The upstream game screenshots and map artwork are excluded. Source blob IDs and transformation details are recorded in `www/community/catalog.js`.
+
+### Offline map workspace and imports
 
 - **Map is the home screen.** No website launches automatically. The app has its own offline map canvas, search, layers, zoom, rotation and pitch controls.
 - **Import your own authorized map.** A JSON map pack can contain an embedded raster background, land shapes, roads, 3D buildings, labels and up to 1,500 locations. The active map is saved locally.
@@ -56,17 +66,17 @@ The APK is a debug-signed standalone package, not a Play Store release.
 
 Map coordinates are normalized to x=0–1200, y=0–1000, with the origin at the upper-left. A pack is limited to 2.5 MB (including any embedded image). Required: `version: 1`, unique `id` (letters, digits, hyphens or underscores), `name`, and `attribution`. Optional: `land` (polygons of [x,y] pairs), `roads` (polylines), `buildings` (x,y,w,d,h), `labels` (x,y,name), `points` (id,name,type,x,y, optional area/desc/steps/spoiler). For a background image, set `image` to a base64 PNG/JPEG/WebP data URL. Remote URLs, SVG and executable content are rejected. Supported point types: mission, collectible, landmark, service, activity, stunt, vehicle, custom.
 
-**No actual GTA VI map or location database is bundled.** VICENAV opens an empty personal map until you add locations or import an authorized map pack. The example is fictional.
+**The bundled map uses licensed community data, not official game assets.** A blank personal map and fictional import example are optional. To restore the map after using a personal or imported pack, select Restore bundled Leonida map.
 
 ### PlayStation compatibility
 
 This is a standalone phone companion for use alongside GTA VI on PlayStation. You mark progress manually; the app does not connect to your PSN account, read game saves, or claim to report official in-game completion statistics. Personal progress is stored by VICENAV, not the map provider.
 
-The live provider map is available only as an optional reference. Independent game geography requires an authorized map pack. The local map, imported data, and checklist work without internet after installation.
+The live provider map is available only as an optional reference. The bundled map uses licensed community map data; precision and completeness are not guaranteed. The local map, imported data, and checklist work without internet after installation.
 
 ## Build and test status
 
-Version 0.4.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
+Version 0.5.0 uses the existing Capacitor native shell and GitHub Actions Android / Xcode iOS build pipeline. The iOS package is unsigned. Current release status is available under [Actions](https://github.com/y2kbeatzz-dot/VICENAV/actions); real-device and provider-page interaction validation remain outstanding.
 
 ## Develop locally
 

@@ -12,7 +12,7 @@ export function parsePack(text){
  if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_PACK_BYTES)fail('Map pack exceeds 2.5 MB');
  let p;try{p=JSON.parse(text)}catch{fail('Map pack must be valid JSON')}
  if(!p||p.version!==1||!['object'].includes(typeof p))fail('Unsupported map-pack version');
- const packId=id(p.id);if(['personal','demo'].includes(packId))fail('Reserved map-pack ID');
+ const packId=id(p.id);if(['personal','demo','community-leonida'].includes(packId))fail('Reserved map-pack ID');
  const seen=new Set();
  const geometry=(v,min,max,label)=>arr(v,max,label).map(r=>{const pts=arr(r,500,label).map(xy);if(pts.length<min)fail('Invalid '+label);return pts});
  const points=arr(p.points,1500,'locations').map(q=>{

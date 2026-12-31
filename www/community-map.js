@@ -1,0 +1,16 @@
+import p0 from './community/points-0.js';
+import p1 from './community/points-1.js';
+import p2 from './community/points-2.js';
+import p3 from './community/points-3.js';
+import p4 from './community/points-4.js';
+import p5 from './community/points-5.js';
+import p6 from './community/points-6.js';
+import p7 from './community/points-7.js';
+import p8 from './community/points-8.js';
+import p9 from './community/points-9.js';
+import p10 from './community/points-10.js';
+import p11 from './community/points-11.js';
+import {land,roads} from './community/geometry.js';
+import {catalog,attribution} from './community/catalog.js';
+export {catalog,attribution};
+export const COMMUNITY_PACK={id:'community-leonida',name:'Leonida',attribution:'Community map · Open GTA 6 Map (CC BY 4.0)',land,roads,buildings:[],labels:[{name:'Vice City',x:754,y:493},{name:'Leonida Keys',x:597,y:643},{name:'Port Gellhorn',x:467,y:327},{name:'Hamlet',x:566,y:680},{name:'Ambrosia',x:633,y:322},{name:'Grassrivers',x:581,y:518}],points:[...p0,...p1,...p2,...p3,...p4,...p5,...p6,...p7,...p8,...p9,...p10,...p11].map(([id,name,type,kind,x,y,area,confidence])=>({id,name,type,kind,x,y,area,confidence,desc:catalog[kind]?.[0]||kind,steps:[]}))};
