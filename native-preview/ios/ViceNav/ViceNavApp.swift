@@ -84,6 +84,7 @@ struct NativeMap: View {
     @State private var magnificationOrigin: CGFloat?
     @State private var selection: Int? = nil
     @State private var filter = "All"
+    @State private var showFilters = false
     @State private var query = ""
     @State private var showSearch = false
     @State private var showProgress = false
@@ -187,7 +188,7 @@ struct NativeMap: View {
                 VStack(spacing:12) {
                     HStack { VStack(alignment:.leading,spacing:2){Text("VICENAV").font(.system(size:25,weight:.black,design:.rounded)).foregroundStyle(sunset);Text("LEONIDA • OFFLINE").font(.system(size:10,weight:.semibold)).tracking(2).foregroundStyle(aqua)};Spacer();Button{showSearch=true}label:{Image(systemName:"magnifyingglass").font(.title3).padding(12).background(panel,in:Circle())}.accessibilityLabel("Search locations");Button{showProgress=true}label:{Image(systemName:"chart.bar.xaxis").font(.title3).padding(12).background(panel,in:Circle())}.accessibilityLabel("Your progress") }
                     HStack {
-                        Menu { ForEach(types + ["None"],id:\.self){type in Button{filter=type;selection=nil}label:{Label(type.capitalized,systemImage:filter==type ? "checkmark.circle.fill":"circle")}} } label:{Label(filter == "All" ? "Filters" : filter.capitalized,systemImage:"line.3.horizontal.decrease.circle").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Map filters")
+                        Button { showFilters=true } label:{Label(filter == "All" ? "Filters" : filter.capitalized,systemImage:"line.3.horizontal.decrease.circle").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Map filters")
                         Button{showMusic=true}label:{Label("Radio",systemImage:"music.note").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Vice Radio")
                         Spacer()
                         if routeStart != nil {Button("Clear route"){routeStart=nil;routeEnd=nil}.font(.caption)}
@@ -202,6 +203,7 @@ struct NativeMap: View {
                     Button{showAttribution=true}label:{Text("Community map • CC BY 4.0 • preview").font(.caption2).foregroundStyle(.secondary).padding(6).background(night.opacity(0.8),in:Capsule())}
                 }.padding(15)
             }
+            .sheet(isPresented:$showFilters){NavigationStack{List{ForEach(types + ["None"],id:\.self){type in Button{filter=type;selection=nil;showFilters=false}label:{HStack{Text(type.capitalized);Spacer();if filter==type{Image(systemName:"checkmark")}}}.accessibilityLabel(type.capitalized)}}.navigationTitle("Map filters")}}
             .sheet(isPresented:$showSearch){NavigationStack{List{ForEach(Array(world.points.indices.filter{query.isEmpty || "\(world.points[$0].name) \(world.points[$0].area)".localizedCaseInsensitiveContains(query)}.prefix(150)),id:\.self){i in Button{showSearch=false;choose(i,recenter:true)}label:{VStack(alignment:.leading){Text(world.points[i].name);Text(world.points[i].area).font(.caption).foregroundStyle(.secondary)}}}}.searchable(text:$query).navigationTitle("Explore")}}
             .sheet(isPresented:$showProgress){NavigationStack{VStack(spacing:22){Text("\(completed.count)").font(.system(size:65,weight:.black,design:.rounded)).foregroundStyle(sunset);Text("Locations completed");ProgressView(value:Double(min(completed.count,world.points.count)),total:Double(max(1,world.points.count))).tint(aqua);Text("Saved locally • manual tracking").foregroundStyle(.secondary);Spacer()}.padding(24).navigationTitle("Your progress")}}
             .sheet(isPresented:$showMusic){RadioSheet(radio:radio)}
