@@ -1,7 +1,17 @@
-import { mkdir, writeFile, copyFile } from 'node:fs/promises';
+import { gunzipSync } from "node:zlib";
+import { readFile, mkdir, writeFile, copyFile } from 'node:fs/promises';
 import { COMMUNITY_PACK } from '../www/community-map.js';
 const {id,name,attribution,land,roads,labels,points}=COMMUNITY_PACK;
-const map={id,name,attribution,land,roads,labels,points:points.map(({id,name,type,kind,x,y,area,confidence,desc})=>({id,name,type,kind,x,y,area:area||'',confidence:confidence||'',desc:desc||''}))};
+// Open GTA 6 Map, CC BY 4.0. See README for projection and source revision.
+const detail = JSON.parse(gunzipSync(await readFile(new URL('./detail.json.gz', import.meta.url))));
+for(const batch of detail){
+  if(!Number.isFinite(batch.width) || !Number.isFinite(batch.minZoom) || !Number.isInteger(batch.rgb) ||
+     !batch.lines.length || batch.lines.some(row=>row.length<4 || row.length%2 || !row.every(Number.isFinite)))
+    throw new Error('Invalid detail batch: '+batch.name);
+}
+const count = names => detail.filter(b=>names.includes(b.name)).reduce((n,b)=>n+b.lines.length,0);
+if(count(['building'])<2634 || count(['street','main','minor','highway'])!==6337) throw new Error('Missing offline detail');
+const map={detail,id,name,attribution,land,roads,labels,points:points.map(({id,name,type,kind,x,y,area,confidence,desc})=>({id,name,type,kind,x,y,area:area||'',confidence:confidence||'',desc:desc||''}))};
 if(map.points.length<10000 || !map.land.length || !map.roads.length) throw new Error('Bundled community map incomplete');
 if(new Set(map.points.map(p=>p.id)).size!==map.points.length) throw new Error('Duplicate point identifiers');
 if(map.points.some(p=>['id','name','type','kind','area','confidence','desc'].some(k=>typeof p[k]!=='string') || !Number.isFinite(p.x) || !Number.isFinite(p.y))) throw new Error('Malformed native point');

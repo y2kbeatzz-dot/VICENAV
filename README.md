@@ -1,5 +1,7 @@
 # VICENAV
 
+**[Native preview for iOS and Android](native-preview/README.md)** • Alpha 4 adds offline building footprints and detailed streets. [Preview releases](https://github.com/y2kbeatzz-dot/VICENAV/releases)
+
 **Your world. Your route.**
 
 An independent mobile companion for GTA VI players, created by **Ksyusha (Ксюша)**. Use your phone as a second screen while playing on PlayStation or between sessions.

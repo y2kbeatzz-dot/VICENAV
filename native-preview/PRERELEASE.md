@@ -1,6 +1,14 @@
-# VICENAV 0.7.0-alpha.3 — Map & Media Studio
+# VICENAV 0.7.0-alpha.4 — Offline street detail
 
 Experimental native preview. Stable v0.6 and earlier preview releases remain unchanged.
+
+## Alpha 4 • Offline street detail
+
+Zoom to 4× to see building footprints and 5× for minor roads. The main map also shows beaches, shallow water, parks, built-up areas and paved runways. Mint marks ATMs, orange marks fuel stops and purple marks side missions. Completed pins stay green.
+
+The native apps use [Open GTA 6 Map](https://github.com/fbritoferreira/gta6/tree/32f9e9e1b8ee8b47d18e18d5a0369f989e968343/public/data) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The bundled `native-preview/detail.json.gz` adapts surface.json and roads.json into spatial batches with VICENAV colors and coordinates (x × 1.65 − 66.27, y × 1.65 − 318.565, rounded to hundredths). It contains 2,634 building polygons and 6,337 road lines. Routing still uses the smaller connected graph. The tilt view shows flat footprints.
+
+[GTABase](https://www.gtabase.com/gta-6/map/) is a separate online reference. Its [ATM](https://www.gtabase.com/gta-6/map/?feature=atm), [gas station](https://www.gtabase.com/gta-6/map/?feature=gas-station) and [side mission](https://www.gtabase.com/gta-6/map/?feature=side-mission) totals differ. The preview preserves existing location IDs and local progress. Exact in-game coverage and colors remain unverified.
 
 ## Map
 - 0.35–72× camera zoom, full-map reset, bearing control, optional tilted perspective, and zoom-dependent representative selection plus screen-space pin collision prevention.

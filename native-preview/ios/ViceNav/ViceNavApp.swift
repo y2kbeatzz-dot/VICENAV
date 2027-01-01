@@ -18,7 +18,38 @@ struct Place: Codable, Identifiable, Sendable {
     }
 }
 struct MapLabel: Codable, Sendable { let name: String; let x, y: Double }
-struct World: Codable, Sendable {
+// Decode once off the main thread. Each batch covers a small region.
+struct MapBatch: Decodable, Sendable {
+    let path: Path
+    let bounds: CGRect
+    let color: Color
+    let width, minZoom: CGFloat
+    private struct Source: Decodable {
+        let rgb: Int
+        let width, minZoom: CGFloat
+        let lines: [[Double]]
+    }
+    init(from decoder: Decoder) throws {
+        let source = try Source(from: decoder)
+        width = source.width
+        minZoom = source.minZoom
+        let rgb = source.rgb
+        color = Color(red: Double(rgb >> 16)/255, green: Double((rgb >> 8) & 255)/255, blue: Double(rgb & 255)/255)
+        var shape = Path()
+        for line in source.lines where line.count >= 4 {
+            shape.move(to: CGPoint(x: line[0], y: line[1]))
+            for i in stride(from: 2, to: line.count - 1, by: 2) {
+                shape.addLine(to: CGPoint(x: line[i], y: line[i+1]))
+            }
+            if source.width == 0 { shape.closeSubpath() }
+        }
+        path = shape
+        bounds = shape.boundingRect.insetBy(dx: -1, dy: -1)
+    }
+}
+
+struct World: Decodable, Sendable {
+    let detail: [MapBatch]
     let id, name, attribution: String
     let land, roads: [[[Double]]]
     let labels: [MapLabel]
@@ -44,12 +75,12 @@ struct RootView: View {
     @State private var loading = true
     var body: some View {
         Group {
-            if let world { NativeMap(world:world,onAddPin:{ pin in var custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];custom.append(pin);if let data=try? JSONEncoder().encode(custom){UserDefaults.standard.set(data,forKey:"preview.customPins")};self.world=World(id:world.id,name:world.name,attribution:world.attribution,land:world.land,roads:world.roads,labels:world.labels,points:world.points+[pin])}) }
+            if let world { NativeMap(world:world,onAddPin:{ pin in var custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];custom.append(pin);if let data=try? JSONEncoder().encode(custom){UserDefaults.standard.set(data,forKey:"preview.customPins")};self.world=World(detail:world.detail,id:world.id,name:world.name,attribution:world.attribution,land:world.land,roads:world.roads,labels:world.labels,points:world.points+[pin])}) }
             else if loading { VStack(spacing: 16) { ProgressView().tint(aqua); Text("Loading offline map").foregroundStyle(.secondary) }.frame(maxWidth:.infinity,maxHeight:.infinity).background(night) }
             else { VStack(spacing:14) { Image(systemName:"map").font(.system(size:44)); Text("Map data unavailable").font(.title2); Text("Reinstall this preview using a verified build.").foregroundStyle(.secondary) }.padding() }
         }.task {
             guard loading else { return }
-            if let base = await Task.detached(priority: .userInitiated, operation:{World.load()}).value {let custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];world=World(id:base.id,name:base.name,attribution:base.attribution,land:base.land,roads:base.roads,labels:base.labels,points:base.points+custom)}
+            if let base = await Task.detached(priority: .userInitiated, operation:{World.load()}).value {let custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];world=World(detail:base.detail,id:base.id,name:base.name,attribution:base.attribution,land:base.land,roads:base.roads,labels:base.labels,points:base.points+custom)}
             loading = false
         }
     }
@@ -59,7 +90,7 @@ struct NativeMap: View {
     let onAddPin:(Place)->Void
     private let positions: [Float]
     private let landPath: Path
-    private let roadPath: Path
+
     private let roadSegments: [Float]
     private let categoryTypes: [String]
     private let categoryMasks: [String:[UInt8]]
@@ -70,7 +101,7 @@ struct NativeMap: View {
         self.categoryTypes = types
         self.categoryMasks = Dictionary(uniqueKeysWithValues: types.map { type in (type, world.points.map { UInt8(type == "All" || $0.detailCategory == type ? 1 : 0) }) })
         self.landPath = Self.makePath(world.land, closed:true)
-        self.roadPath = Self.makePath(world.roads, closed:false)
+
         self.roadSegments = world.roads.flatMap { line in zip(line,line.dropFirst()).flatMap { (a,b) in a.count>=2 && b.count>=2 ? [Float(a[0]),Float(a[1]),Float(b[0]),Float(b[1])] : [] } }
     }
     private static func makePath(_ shapes: [[[Double]]], closed: Bool) -> Path {
@@ -184,12 +215,28 @@ struct NativeMap: View {
         default: return glyph(p.type)
         }
     }
-    private func pinColor(_ p:Place)->Color { switch p.type.lowercased(){case "mission","missions","crime":return sunset;case "collectible","collectibles":return .yellow;default:return aqua} }
+    private func drawDetail(_ ctx: inout GraphicsContext, _ transform: CGAffineTransform, _ size: CGSize, _ scale: CGFloat) {
+        let view = CGRect(origin: .zero, size: size).insetBy(dx: -6, dy: -6).applying(transform.inverted())
+        for batch in world.detail where zoom >= batch.minZoom && view.intersects(batch.bounds) {
+            let path = batch.path.applying(transform)
+            if batch.width == 0 {
+                ctx.fill(path, with: .color(batch.color), style: FillStyle(eoFill: true))
+            } else {
+                let weight = min(7, max(batch.width * 2, batch.width * scale))
+                ctx.stroke(path, with: .color(batch.color), style: StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+    private func pinColor(_ p:Place)->Color {
+        if p.detailCategory == "ATMs" { return .mint }
+        if p.detailCategory == "Gas stations" { return .orange }
+        if p.id.hasPrefix("side-mission-") { return .purple }
+        switch p.type.lowercased(){case "mission","missions","crime":return sunset;case "collectible","collectibles":return .yellow;default:return aqua} }
     var body: some View {
         GeometryReader { geo in
             let size=geo.size
             ZStack(alignment:.top) {
-                night.ignoresSafeArea()
+                Color(red:0.08,green:0.12,blue:0.18).ignoresSafeArea()
                 Canvas { ctx, sz in
                     let done = completed
                     let s = scale(sz)
@@ -199,9 +246,9 @@ struct NativeMap: View {
                     let transform = CGAffineTransform(a:a,b:b,c:c,d:d,tx:sz.width/2-a*center.x-c*center.y,ty:sz.height/2-b*center.x-d*center.y)
                     let land = landPath.applying(transform)
                     if tilted { ctx.fill(land.applying(CGAffineTransform(translationX:0,y:8)),with:.color(.black.opacity(0.55))) }
-                    ctx.fill(land,with:.color(Color(red:0.12,green:0.19,blue:0.23)))
+                    ctx.fill(land,with:.color(Color(red:0.21,green:0.25,blue:0.29)))
                     ctx.stroke(land,with:.color(aqua.opacity(0.22)),lineWidth:0.7)
-                    ctx.stroke(roadPath.applying(transform),with:.color(.white.opacity(0.14)),lineWidth:max(0.45,min(2,s*0.65)))
+                    drawDetail(&ctx, transform, sz, s)
                     if let start=startPoint {
                         let a=screen(start.x,start.y,sz)
                         if let last=routeEnd,world.points.indices.contains(last){
@@ -272,7 +319,7 @@ struct NativeMap: View {
             .sheet(isPresented:$showProgress){NavigationStack{VStack(spacing:22){Text("\(completed.count)").font(.system(size:65,weight:.black,design:.rounded)).foregroundStyle(sunset);Text("Locations completed");ProgressView(value:Double(min(completed.count,world.points.count)),total:Double(max(1,world.points.count))).tint(aqua);Text("Saved locally • manual tracking").foregroundStyle(.secondary);Spacer()}.padding(24).navigationTitle("Your progress")}}
             .sheet(isPresented:$showMusic){RadioSheet(radio:radio)}
             .alert("Add personal pin",isPresented:$showPinDialog){TextField("Location name",text:$pinName);Button("Add"){addPin()};Button("Cancel",role:.cancel){}}message:{Text("Save a pin at the current map center.")}
-            .alert("Map attribution",isPresented:$showAttribution){Button("OK",role:.cancel){}}message:{Text("Open GTA 6 Map contributors • CC BY 4.0. Adapted community data; not official game assets or guaranteed accurate. https://github.com/fbritoferreira/gta6")}
+            .alert("Map attribution",isPresented:$showAttribution){Button("OK",role:.cancel){}}message:{Text("Open GTA 6 Map contributors • CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ • Adapted roads and surfaces. Adapted community data; not official game assets or guaranteed accurate. https://github.com/fbritoferreira/gta6")}
         }
     }
 }

@@ -60,14 +60,37 @@ data class Place(val id:String,val name:String,val type:String,val kind:String,v
     }
 }
 data class District(val name:String,val x:Float,val y:Float)
-data class World(val land:List<FloatArray>,val roads:List<FloatArray>,val labels:List<District>,val points:List<Place>) {
+class MapBatch(source: org.json.JSONObject) {
+    val color = source.getInt("rgb") or Color.BLACK
+    val minZoom = source.getDouble("minZoom").toFloat()
+    val weight = source.getDouble("width").toFloat()
+    val path = Path()
+    val bounds = RectF()
+    init {
+        path.fillType = Path.FillType.EVEN_ODD
+        val lines = source.getJSONArray("lines")
+        for (i in 0 until lines.length()) {
+            val row = lines.getJSONArray(i)
+            path.moveTo(row.getDouble(0).toFloat(), row.getDouble(1).toFloat())
+            for (j in 2 until row.length() step 2) {
+                path.lineTo(row.getDouble(j).toFloat(), row.getDouble(j+1).toFloat())
+            }
+            if (weight == 0f) path.close()
+        }
+        path.computeBounds(bounds, true)
+        bounds.inset(-1f, -1f)
+    }
+}
+
+data class World(val detail:List<MapBatch>,val land:List<FloatArray>,val roads:List<FloatArray>,val labels:List<District>,val points:List<Place>) {
     companion object {
         fun load(context:Context):World {
             val data=JSONObject(context.assets.open("map.json").bufferedReader().use{it.readText()})
             fun lines(key:String):List<FloatArray> = data.getJSONArray(key).let{ a -> List(a.length()){i->val row=a.getJSONArray(i);FloatArray(row.length()*2){j->row.getJSONArray(j/2).getDouble(j%2).toFloat()}} }
             val l=data.getJSONArray("labels")
             val p=data.getJSONArray("points")
-            return World(lines("land"),lines("roads"),List(l.length()){i->l.getJSONObject(i).let{District(it.optString("name"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat())}},List(p.length()){i->p.getJSONObject(i).let{Place(it.getString("id"),it.getString("name"),it.getString("type"),it.optString("kind"),it.optString("area"),it.optString("desc"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat())}})
+            val detail = data.getJSONArray("detail")
+            return World(List(detail.length()){ MapBatch(detail.getJSONObject(it)) },lines("land"),lines("roads"),List(l.length()){i->l.getJSONObject(i).let{District(it.optString("name"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat())}},List(p.length()){i->p.getJSONObject(i).let{Place(it.getString("id"),it.getString("name"),it.getString("type"),it.optString("kind"),it.optString("area"),it.optString("desc"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat())}})
         }
     }
 }
@@ -163,7 +186,7 @@ class MainActivity : Activity() {
         radioPlay=action("Play"){RadioEngine.toggle()};mini.addView(radioPlay)
         mini.setOnDragListener{_,event->handleDrop(event)}
         bottom.addView(mini,LinearLayout.LayoutParams(-1,-2));refreshRadio()
-        bottom.addView(text("Community map • CC BY 4.0 • preview",11f,Color.LTGRAY).apply{gravity=Gravity.CENTER;setPadding(0,dp(8f),0,0);setOnClickListener{AlertDialog.Builder(this@MainActivity).setTitle("Map attribution").setMessage("Open GTA 6 Map contributors • CC BY 4.0. https://github.com/fbritoferreira/gta6. Community data, not official game assets; accuracy is not guaranteed.").setPositiveButton("OK",null).show()}})
+        bottom.addView(text("Community map • CC BY 4.0 • preview",11f,Color.LTGRAY).apply{gravity=Gravity.CENTER;setPadding(0,dp(8f),0,0);setOnClickListener{AlertDialog.Builder(this@MainActivity).setTitle("Map attribution").setMessage("Open GTA 6 Map contributors • CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ • Adapted roads and surfaces. https://github.com/fbritoferreira/gta6. Community data, not official game assets; accuracy is not guaranteed.").setPositiveButton("OK",null).show()}})
         root.addView(bottom,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
         setContentView(root)
     }
@@ -354,7 +377,7 @@ private class WorldView(context:Context,private val world:World,private val done
     private fun sx(x:Float,y:Float)=((x-centerX)*cosA()-(y-centerY)*sinA())*scale()+width/2f
     private fun sy(x:Float,y:Float)=((x-centerX)*sinA()+(y-centerY)*cosA())*scale()*pitch()+height/2f
     private val landPaths=world.land.map{line(it,true)}
-    private val roadPaths=world.roads.map{line(it,false)}
+    private val visibleBounds = Rect()
     private fun line(a:FloatArray,closed:Boolean)=Path().apply{if(a.size>=2){moveTo(a[0],a[1]);for(i in 2 until a.size step 2)lineTo(a[i],a[i+1]);if(closed)close()}}
     private val pinch=ScaleGestureDetector(context,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){override fun onScale(detector:ScaleGestureDetector):Boolean{zoomBy(detector.scaleFactor,detector.focusX,detector.focusY);return true}})
     private val gesture=GestureDetector(context,object:GestureDetector.SimpleOnGestureListener(){
@@ -393,12 +416,29 @@ private class WorldView(context:Context,private val world:World,private val done
     fun setFilter(kinds:Set<String>){mask=ByteArray(world.points.size){if("All" in kinds||world.points[it].detailCategory in kinds)1 else 0};selected=-1;invalidate()}
     fun select(i:Int,recenter:Boolean=false){selected=if(i in world.points.indices)i else -1;if(selected>=0 && recenter){centerX=world.points[selected].x;centerY=world.points[selected].y};invalidate()}
     override fun onDraw(canvas:Canvas){
-        super.onDraw(canvas);canvas.drawColor(NIGHT)
+        super.onDraw(canvas);canvas.drawColor(Color.rgb(20,31,46))
         val s=scale();if(!s.isFinite() || s<=0f)return
         canvas.save();canvas.translate(width/2f,height/2f);canvas.scale(1f,pitch());canvas.rotate(bearing);canvas.scale(s,s);canvas.translate(-centerX,-centerY)
-        p.style=Paint.Style.FILL;p.color=Color.rgb(31,49,59);landPaths.forEach{canvas.drawPath(it,p)}
+        p.style=Paint.Style.FILL;p.color=Color.rgb(54,64,74);landPaths.forEach{canvas.drawPath(it,p)}
         p.style=Paint.Style.STROKE;p.strokeWidth=0.7f/s;p.color=0x4442E0E2;landPaths.forEach{canvas.drawPath(it,p)}
-        p.strokeWidth=(0.7f*d/s).coerceIn(0.2f,1.5f);p.color=0x33FFFFFF;roadPaths.forEach{canvas.drawPath(it,p)}
+        canvas.getClipBounds(visibleBounds)
+        visibleBounds.inset(-4,-4)
+        p.strokeJoin=Paint.Join.ROUND
+        p.strokeCap=Paint.Cap.ROUND
+        for (batch in world.detail) {
+            if (zoom < batch.minZoom) continue
+            val b=batch.bounds
+            if (b.right < visibleBounds.left || b.left > visibleBounds.right ||
+                b.bottom < visibleBounds.top || b.top > visibleBounds.bottom) continue
+            p.color=batch.color
+            if (batch.weight == 0f) {
+                p.style=Paint.Style.FILL
+            } else {
+                p.style=Paint.Style.STROKE
+                p.strokeWidth=min(7f*d/s, max(batch.weight*2f*d/s, batch.weight))
+            }
+            canvas.drawPath(batch.path,p)
+        }
         canvas.restore();p.style=Paint.Style.FILL;p.color=0x99FFFFFF.toInt();p.textSize=10*d;p.textAlign=Paint.Align.CENTER
         if(zoom>=1.5f)world.labels.forEach{canvas.drawText(it.name.uppercase(),sx(it.x,it.y),sy(it.x,it.y),p)}
         val start=routeA
@@ -419,7 +459,7 @@ private class WorldView(context:Context,private val world:World,private val done
         if(selected in indices){val point=world.points[selected];occupied.add(sx(point.x,point.y) to sy(point.x,point.y))}
         indices=indices.filter{i->val point=world.points[i];val x=sx(point.x,point.y);val y=sy(point.x,point.y);if(i==selected)true else if(x<(-20*d)||y<(-20*d)||x>width+20*d||y>height+20*d||occupied.any{hypot(it.first-x,it.second-y)<20*d})false else{occupied.add(x to y);true}}.toIntArray()
         indices.forEach{i->val point=world.points[i];val x=sx(point.x,point.y);val y=sy(point.x,point.y);val active=i==selected;val r=(if(active)11f else if(zoom>=3)6f else 4f)*d
-            val color=if(done.contains(point.id))Color.GREEN else when(point.type.lowercase()){ "mission","missions","crime"->PINK;"collectible","collectibles"->Color.YELLOW;else->AQUA }
+            val color=if(done.contains(point.id))Color.GREEN else if(point.detailCategory=="ATMs") Color.rgb(99,230,204) else if(point.detailCategory=="Gas stations") Color.rgb(255,159,10) else if(point.id.startsWith("side-mission-")) Color.rgb(191,90,242) else when(point.type.lowercase()){ "mission","missions","crime"->PINK;"collectible","collectibles"->Color.YELLOW;else->AQUA }
             if(active){p.color=(color and 0xFFFFFF) or 0x44000000;canvas.drawCircle(x,y,19*d,p)}
             p.color=color;canvas.drawCircle(x,y,r,p)
             if(active||zoom>=3){p.color=NIGHT;p.textSize=if(active)14*d else 8*d;val symbol=when{point.detailCategory=="Gas stations"->"⛽";point.detailCategory=="ATMs"->"\$";else->when(point.kind){ "food"->"♨";"hotel","safehouse","building"->"⌂";"playlist"->"♫";"card","magazine","bookswap"->"▤";"race","vehicle","stunt","transport"->"⚑";"bank"->"\$";"shop","clothing"->"▣";else->when(point.type.lowercase()){ "mission","missions"->"⚑";"collectible","collectibles"->"◆";"activities","activity"->"★";"crime"->"!";"places","service"->"⌂";else->"•" }}};canvas.drawText(if(done.contains(point.id))"✓" else symbol,x,y+p.textSize/3,p)}
