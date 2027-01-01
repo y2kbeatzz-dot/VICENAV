@@ -1,4 +1,6 @@
-# VICENAV 0.7.0-alpha.5 — Leonida Day
+# VICENAV 0.7.0 — Leonida Day
+
+Install the Android Release APK directly or sign the unsigned iPhone Release IPA with Sideloadly. The APK uses the runner's debug signing key. If an installed preview has a different signing key, an in-place upgrade may fail. Back up local data before removing any app.
 
 Both native builds bundle Day tiles at levels 0 and 2 from [Open GTA 6 Map](https://github.com/fbritoferreira/gta6/tree/32f9e9e1b8ee8b47d18e18d5a0369f989e968343) by fbritoferreira and contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Marker coordinates, colors, category symbols and map imagery come from the same revision. VICENAV converts the coordinate grid, adds overlays and preserves existing IDs. Map artwork and screenshots belong to their respective owners.
 

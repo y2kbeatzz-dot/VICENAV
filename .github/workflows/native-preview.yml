@@ -1,4 +1,4 @@
-name: VICENAV native prerelease
+name: VICENAV native device builds
 on:
   push:
     branches: ['native-preview']
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  PREVIEW_TAG: v0.7.0-alpha.5
+  PREVIEW_TAG: v0.7.0
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -77,17 +77,17 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64; do
             test -s "../android/app/src/main/jniLibs/$abi/libvicenav_core.so"
           done
-      - run: gradle -p native-preview/android assembleDebug
+      - run: gradle -p native-preview/android assembleRelease
       - name: Verify packaged Rust libraries and stage APK
         run: |
           set -euo pipefail
-          APK=native-preview/android/app/build/outputs/apk/debug/app-debug.apk
+          APK=native-preview/android/app/build/outputs/apk/release/app-release.apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
             unzip -p "$APK" "lib/$abi/libvicenav_core.so" > "/tmp/vicenav-$abi.so"
             test -s "/tmp/vicenav-$abi.so"
           done
           mkdir -p release
-          cp "$APK" release/VICENAV-0.7.0-alpha.5.apk
+          cp "$APK" release/VICENAV-0.7.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: preview-android
@@ -140,7 +140,12 @@ jobs:
           fi
           cp -R "$APP" ../../release/Payload/
           cd ../../release
-          zip -qr VICENAV-0.7.0-alpha.5-unsigned.ipa Payload
+          zip -qr VICENAV-0.7.0-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-ios
+          path: release/*.ipa
+          if-no-files-found: error
       - name: Test iPhone launch in native simulator
         working-directory: native-preview/ios
         run: |
@@ -158,11 +163,6 @@ jobs:
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcodebuild test -project ViceNav.xcodeproj -scheme ViceNav -destination "id=$DEVICE" -derivedDataPath sim-build -parallel-testing-enabled NO RUST_TARGET="$RUST_SIM" ARCHS="$SIM_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-ios
-          path: release/*.ipa
-          if-no-files-found: error
   publish:
     needs: [rust, android, ios]
     if: github.ref == 'refs/heads/native-preview'
@@ -181,7 +181,7 @@ jobs:
         with:
           name: preview-ios
           path: release
-      - name: Validate and publish prerelease only
+      - name: Verify and publish device downloads
         run: |
           for f in release/*.apk release/*.ipa; do test -s "$f"; unzip -tq "$f"; done
           (cd release && sha256sum *.apk *.ipa > SHA256SUMS.txt)
@@ -189,4 +189,4 @@ jobs:
             echo "Prerelease already exists; not overwriting."
             exit 0
           fi
-          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.5 — Leonida Day & 3D buildings" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --latest=false --title "VICENAV 0.7.0 — Leonida Day & 3D buildings" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
