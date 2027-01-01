@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
 struct Place: Codable, Identifiable, Sendable {
     let id, name, type, kind, area, confidence, desc: String
     let x, y: Float
+    var rgb: Int? = nil
+    var icon: String? = nil
+    var shot: String? = nil
     var detailCategory: String {
         if id.hasPrefix("gas-station-") { return "Gas stations" }
         if kind == "towatm" || id.hasPrefix("atm-") || id.hasPrefix("towable-atm-") { return "ATMs" }
@@ -48,7 +51,43 @@ struct MapBatch: Decodable, Sendable {
     }
 }
 
+struct DayTile: Decodable, Sendable {
+    let x,y,size:CGFloat
+    let file:String
+    let z:Int
+    static let cache:NSCache<NSString,UIImage> = {
+        let c=NSCache<NSString,UIImage>(); c.countLimit=32; return c
+    }()
+    func image()->UIImage? {
+        if let i=Self.cache.object(forKey:file as NSString){return i}
+        guard let url=Bundle.main.url(forResource:file,withExtension:nil),
+              let img=UIImage(contentsOfFile:url.path) else{return nil}
+        Self.cache.setObject(img,forKey:file as NSString)
+        return img
+    }
+}
+struct BlockModel:Decodable,Sendable,Identifiable {
+    let ring:[CGFloat], rise:CGFloat, ids:[Int], key:String
+    var id:String {key}
+}
+struct BuildingFace {
+    let model:BlockModel, depth:CGFloat, roof:Path, light:Path, dark:Path
+}
+struct SitePhoto:View {
+    let place:Place
+    var body: some View {
+        if let path=place.shot,!path.isEmpty,let url=URL(string:path) {
+            AsyncImage(url:url){ phase in
+                if let image=phase.image {
+                    Link(destination:url){image.resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:150)}
+                } else if phase.error != nil { Link("View screenshot online",destination:url) }
+                else { ProgressView() }
+            }.id(path)
+        }
+    }
+}
 struct World: Decodable, Sendable {
+    let tiles:[DayTile], buildings:[BlockModel]
     let detail: [MapBatch]
     let id, name, attribution: String
     let land, roads: [[[Double]]]
@@ -75,12 +114,12 @@ struct RootView: View {
     @State private var loading = true
     var body: some View {
         Group {
-            if let world { NativeMap(world:world,onAddPin:{ pin in var custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];custom.append(pin);if let data=try? JSONEncoder().encode(custom){UserDefaults.standard.set(data,forKey:"preview.customPins")};self.world=World(detail:world.detail,id:world.id,name:world.name,attribution:world.attribution,land:world.land,roads:world.roads,labels:world.labels,points:world.points+[pin])}) }
+            if let world { NativeMap(world:world,onAddPin:{ pin in var custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];custom.append(pin);if let data=try? JSONEncoder().encode(custom){UserDefaults.standard.set(data,forKey:"preview.customPins")};self.world=World(tiles:world.tiles,buildings:world.buildings,detail:world.detail,id:world.id,name:world.name,attribution:world.attribution,land:world.land,roads:world.roads,labels:world.labels,points:world.points+[pin])}) }
             else if loading { VStack(spacing: 16) { ProgressView().tint(aqua); Text("Loading offline map").foregroundStyle(.secondary) }.frame(maxWidth:.infinity,maxHeight:.infinity).background(night) }
             else { VStack(spacing:14) { Image(systemName:"map").font(.system(size:44)); Text("Map data unavailable").font(.title2); Text("Reinstall this preview using a verified build.").foregroundStyle(.secondary) }.padding() }
         }.task {
             guard loading else { return }
-            if let base = await Task.detached(priority: .userInitiated, operation:{World.load()}).value {let custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];world=World(detail:base.detail,id:base.id,name:base.name,attribution:base.attribution,land:base.land,roads:base.roads,labels:base.labels,points:base.points+custom)}
+            if let base = await Task.detached(priority: .userInitiated, operation:{World.load()}).value {let custom=(try? JSONDecoder().decode([Place].self,from:UserDefaults.standard.data(forKey:"preview.customPins") ?? Data())) ?? [];world=World(tiles:base.tiles,buildings:base.buildings,detail:base.detail,id:base.id,name:base.name,attribution:base.attribution,land:base.land,roads:base.roads,labels:base.labels,points:base.points+custom)}
             loading = false
         }
     }
@@ -136,6 +175,7 @@ struct NativeMap: View {
     @State private var trackerQuery=""
     @State private var showPinDialog=false
     @State private var pinName=""
+    @State private var building:BlockModel?
     @State private var choosePhoto=false
     @State private var photoTarget:String?
     @State private var photoVersion=0
@@ -215,6 +255,53 @@ struct NativeMap: View {
         default: return glyph(p.type)
         }
     }
+    private func faces(_ size:CGSize)->[BuildingFace] {
+        guard zoom >= 4 else{return []}
+        let s=scale(size)
+        var out=[BuildingFace]()
+        for model in world.buildings {
+            let r=model.ring
+            let first=screen(r[0],r[1],size)
+            if !CGRect(origin:.zero,size:size).insetBy(dx:-50*s,dy:-50*s).contains(first){continue}
+            let h:CGFloat = tilted ? model.rise*s*0.815 : 0
+            var roof=Path(), light=Path(), dark=Path()
+            var a=first, depth=first.y
+            roof.move(to:CGPoint(x:a.x,y:a.y-h))
+            for i in stride(from:2,to:r.count,by:2){
+                let b=screen(r[i],r[i+1],size)
+                let upper=CGPoint(x:b.x,y:b.y-h)
+                roof.addLine(to:upper)
+                depth=max(depth,b.y)
+                if h>0 {
+                    var wall=Path()
+                    wall.addLines([a,b,upper,CGPoint(x:a.x,y:a.y-h)])
+                    wall.closeSubpath()
+                    if (b.x-a.x)*(b.y-a.y)>0 {light.addPath(wall)} else {dark.addPath(wall)}
+                }
+                a=b
+            }
+            roof.closeSubpath()
+            out.append(BuildingFace(model:model,depth:depth,roof:roof,light:light,dark:dark))
+        }
+        return out.sorted{$0.depth<$1.depth}
+    }
+    private func drawCity(_ ctx:inout GraphicsContext,_ transform:CGAffineTransform,_ size:CGSize) {
+        let view=CGRect(origin:.zero,size:size).applying(transform.inverted())
+        var layer=ctx
+        layer.concatenate(transform)
+        for t in world.tiles where t.z == (zoom>9 ? 2:0) {
+            let rect=CGRect(x:t.x,y:t.y,width:t.size,height:t.size)
+            if view.intersects(rect),let img=t.image(){layer.draw(Image(uiImage:img),in:rect.insetBy(dx:-0.015,dy:-0.015))}
+        }
+        if tilted {
+            for f in faces(size) {
+                ctx.fill(f.dark,with:.color(Color(red:0.27,green:0.28,blue:0.42)))
+                ctx.fill(f.light,with:.color(Color(red:0.55,green:0.56,blue:0.69)))
+                ctx.fill(f.roof,with:.color(Color(red:0.86,green:0.84,blue:0.93)))
+                ctx.stroke(f.roof,with:.color(.black.opacity(0.45)),lineWidth:0.6)
+            }
+        }
+    }
     private func drawDetail(_ ctx: inout GraphicsContext, _ transform: CGAffineTransform, _ size: CGSize, _ scale: CGFloat) {
         let view = CGRect(origin: .zero, size: size).insetBy(dx: -6, dy: -6).applying(transform.inverted())
         for batch in world.detail where zoom >= batch.minZoom && view.intersects(batch.bounds) {
@@ -228,6 +315,7 @@ struct NativeMap: View {
         }
     }
     private func pinColor(_ p:Place)->Color {
+        if let n=p.rgb {return Color(red:Double(n>>16)/255,green:Double((n>>8)&255)/255,blue:Double(n&255)/255)}
         if p.detailCategory == "ATMs" { return .mint }
         if p.detailCategory == "Gas stations" { return .orange }
         if p.id.hasPrefix("side-mission-") { return .purple }
@@ -244,11 +332,7 @@ struct NativeMap: View {
                     let angle = CGFloat(bearing * .pi / 180)
                     let a = s*cos(angle), b = s*sin(angle)*pitchScale, c = -s*sin(angle), d = a*pitchScale
                     let transform = CGAffineTransform(a:a,b:b,c:c,d:d,tx:sz.width/2-a*center.x-c*center.y,ty:sz.height/2-b*center.x-d*center.y)
-                    let land = landPath.applying(transform)
-                    if tilted { ctx.fill(land.applying(CGAffineTransform(translationX:0,y:8)),with:.color(.black.opacity(0.55))) }
-                    ctx.fill(land,with:.color(Color(red:0.21,green:0.25,blue:0.29)))
-                    ctx.stroke(land,with:.color(aqua.opacity(0.22)),lineWidth:0.7)
-                    drawDetail(&ctx, transform, sz, s)
+                    drawCity(&ctx,transform,sz)
                     if let start=startPoint {
                         let a=screen(start.x,start.y,sz)
                         if let last=routeEnd,world.points.indices.contains(last){
@@ -263,12 +347,12 @@ struct NativeMap: View {
                         }
                         ctx.draw(Text("A").font(.headline.bold()).foregroundColor(aqua),at:CGPoint(x:a.x,y:a.y-18))
                     }
-                    for label in world.labels where zoom >= 1.5 { ctx.draw(Text(label.name.uppercased()).font(.system(size:10,weight:.semibold)).foregroundColor(.white.opacity(0.5)),at:screen(CGFloat(label.x),CGFloat(label.y),sz)) }
+                    for label in world.labels where zoom >= 1.5 { ctx.draw(Text(label.name.uppercased()).font(.system(size:10,weight:.semibold)).foregroundColor(.black.opacity(0.65)),at:screen(CGFloat(label.x),CGFloat(label.y),sz)) }
                     for index in indices(sz) { let i=Int(index), p=world.points[i], pt=screen(CGFloat(p.x),CGFloat(p.y),sz), active=selection==i, r:CGFloat=active ? 12 : (zoom>=3 ? 6:4)
                         let color=done.contains(p.id) ? Color.green : pinColor(p)
                         if active {ctx.fill(Path(ellipseIn:CGRect(x:pt.x-19,y:pt.y-19,width:38,height:38)),with:.color(color.opacity(0.28)))}
                         ctx.fill(Path(ellipseIn:CGRect(x:pt.x-r,y:pt.y-r,width:r*2,height:r*2)),with:.color(color))
-                        if active || zoom>=3 { ctx.draw(Text(Image(systemName:done.contains(p.id) ? "checkmark" : symbol(p))).font(.system(size:active ? 13:8,weight:.bold)).foregroundColor(.black),at:pt) }
+                        if active || zoom>=3 { ctx.draw(Text(done.contains(p.id) ? "✓" : (p.icon ?? "•")).font(.system(size:active ? 13:8,weight:.bold)).foregroundColor(.black),at:pt) }
                     }
                 }
                 .accessibilityLabel("Offline map. Open search to select a location.")
@@ -286,34 +370,57 @@ struct NativeMap: View {
                     bearing=((rotationOrigin ?? bearing)+v.degrees).truncatingRemainder(dividingBy:360)
                 }.onEnded{_ in rotationOrigin=nil})
                 .simultaneousGesture(SpatialTapGesture().onEnded{ v in
-                    let shown=indices(size); if let i=shown.min(by:{a,b in let p=world.points[Int(a)],q=world.points[Int(b)],s=screen(CGFloat(p.x),CGFloat(p.y),size),t=screen(CGFloat(q.x),CGFloat(q.y),size); return hypot(s.x-v.location.x,s.y-v.location.y)<hypot(t.x-v.location.x,t.y-v.location.y) }) {
+                    if tilted,let hit=faces(size).reversed().first(where:{$0.roof.contains(v.location) || $0.light.contains(v.location) || $0.dark.contains(v.location)}) {
+                        selection=nil;building=hit.model;return
+                    }
+                    let shown=indices(size);selection=nil; if let i=shown.min(by:{a,b in let p=world.points[Int(a)],q=world.points[Int(b)],s=screen(CGFloat(p.x),CGFloat(p.y),size),t=screen(CGFloat(q.x),CGFloat(q.y),size); return hypot(s.x-v.location.x,s.y-v.location.y)<hypot(t.x-v.location.x,t.y-v.location.y) }) {
                         let p=world.points[Int(i)],pt=screen(CGFloat(p.x),CGFloat(p.y),size); if hypot(pt.x-v.location.x,pt.y-v.location.y)<25 {choose(Int(i))} else {selection=nil}
                     }
                 })
                 VStack(spacing:12) {
-                    HStack { VStack(alignment:.leading,spacing:2){Text("VICENAV").font(.system(size:25,weight:.black,design:.rounded)).foregroundStyle(sunset);Text("LEONIDA • OFFLINE").font(.system(size:10,weight:.semibold)).tracking(2).foregroundStyle(aqua)};Spacer();Button{showSearch=true}label:{Image(systemName:"magnifyingglass").font(.title3).padding(12).background(panel,in:Circle())}.accessibilityLabel("Search locations");Button{showTracker=true}label:{Image(systemName:"list.bullet.clipboard").font(.title3).padding(10).background(panel,in:Circle())}.accessibilityLabel("Mission and collectible tracker");Button{showProgress=true}label:{Image(systemName:"chart.bar.xaxis").font(.title3).padding(12).background(panel,in:Circle())}.accessibilityLabel("Your progress") }
+                    HStack { VStack(alignment:.leading,spacing:2){Text("VICENAV").font(.system(size:25,weight:.black,design:.rounded)).foregroundStyle(sunset);Text("LEONIDA • DAY").font(.system(size:10,weight:.semibold)).tracking(2).foregroundStyle(aqua)};Spacer();Button{showSearch=true}label:{Image(systemName:"magnifyingglass").font(.title3).padding(12).background(panel,in:Circle())}.accessibilityLabel("Search locations");Button{showTracker=true}label:{Image(systemName:"list.bullet.clipboard").font(.title3).padding(10).background(panel,in:Circle())}.accessibilityLabel("Mission and collectible tracker");Button{showProgress=true}label:{Image(systemName:"chart.bar.xaxis").font(.title3).padding(12).background(panel,in:Circle())}.accessibilityLabel("Your progress") }
                     HStack {
-                        Button { filterQuery="";showFilters=true } label:{Label(filters.contains("All") ? "Filters" : filters.isEmpty ? "None" : "\(filters.count) filters",systemImage:"line.3.horizontal.decrease.circle").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Map filters")
-                        Button{showMusic=true}label:{Label("Radio",systemImage:"music.note").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Vice Radio")
+                        Button { filterQuery="";showFilters=true } label:{Label(filters.contains("All") ? "Filters" : filters.isEmpty ? "None" : "\(filters.count) filters",systemImage:"line.3.horizontal.decrease.circle").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Map filters").accessibilityIdentifier("filterOpen")
+                        Button{showMusic=true}label:{Label("Radio",systemImage:"music.note").padding(10).background(panel,in:Capsule())}.accessibilityLabel("Vice Radio").accessibilityIdentifier("radioOpen")
                         Spacer()
                         if startPoint != nil {Button("Clear route"){clearRoute()}.font(.caption)}
                     }
                     Spacer()
-                    HStack {VStack(alignment:.leading,spacing:8){Button("Set center as A"){clearRoute();customStart=center};Button("Add pin here"){pinName="";showPinDialog=true}}.font(.caption).padding(8).background(panel,in:RoundedRectangle(cornerRadius:12));Spacer();VStack(spacing:8){Button{zoom=min(72,zoom*1.35)}label:{Image(systemName:"plus")};Button{zoom=max(0.35,zoom/1.35)}label:{Image(systemName:"minus")};Button{bearing=(bearing+45).truncatingRemainder(dividingBy:360)}label:{Image(systemName:"rotate.right")}.accessibilityLabel("Rotate map");Button{center=CGPoint(x:600,y:500);zoom=1;bearing=0;tilted=false}label:{Image(systemName:"location.north.line")}.accessibilityLabel("Reset map");Button{tilted.toggle()}label:{Text(tilted ? "2D" : "Tilt").font(.caption.bold())}.accessibilityLabel("Toggle tilted map")}.font(.title3.weight(.semibold)).padding(14).background(panel,in:RoundedRectangle(cornerRadius:22))}
+                    HStack {VStack(alignment:.leading,spacing:8){Button("Set center as A"){clearRoute();customStart=center};Button("Add pin here"){pinName="";showPinDialog=true}}.font(.caption).padding(8).background(panel,in:RoundedRectangle(cornerRadius:12));Spacer();VStack(spacing:8){Button{zoom=min(72,zoom*1.35)}label:{Image(systemName:"plus")};Button{zoom=max(0.35,zoom/1.35)}label:{Image(systemName:"minus")};Button{bearing=(bearing+45).truncatingRemainder(dividingBy:360)}label:{Image(systemName:"rotate.right")}.accessibilityLabel("Rotate map");Button{center=CGPoint(x:600,y:500);zoom=1;bearing=0;tilted=false}label:{Image(systemName:"location.north.line")}.accessibilityLabel("Reset map");Button{if !tilted && zoom<4 && selection==nil && startPoint==nil {center=CGPoint(x:686.5,y:432);zoom=44};tilted.toggle()}label:{Text(tilted ? "2D" : "3D").font(.caption.bold())}.accessibilityLabel("Toggle tilted map").accessibilityValue(Text(tilted ? "3D":"2D"))}.font(.title3.weight(.semibold)).buttonStyle(.borderless).padding(14).background(panel,in:RoundedRectangle(cornerRadius:22))}
                     if let i=selection, world.points.indices.contains(i) { let p=world.points[i]
-                        VStack(alignment:.leading,spacing:11){Capsule().fill(.white.opacity(0.28)).frame(width:35,height:4).frame(maxWidth:.infinity);HStack{Image(systemName:symbol(p)).font(.title2).foregroundStyle(pinColor(p));VStack(alignment:.leading){Text(p.name).font(.title2.bold());Text(p.area.isEmpty ? p.type.capitalized:p.area).foregroundStyle(.secondary).font(.subheadline)};Spacer();Button{selection=nil}label:{Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary).font(.title2)}};if let picture=photo(p.id){Image(uiImage:picture).resizable().scaledToFill().frame(height:88).clipped().clipShape(RoundedRectangle(cornerRadius:10))};HStack{Button("Add photo"){photoTarget=p.id;choosePhoto=true}.fileImporter(isPresented:$choosePhoto,allowedContentTypes:[.image]){result in if case .success(let url)=result{attachPhoto(url)}};Spacer();Button{favorite(p)}label:{Label(favorites.contains(p.id) ? "Saved":"Save place",systemImage:favorites.contains(p.id) ? "bookmark.fill":"bookmark")}}.font(.caption);Text(p.desc).font(.subheadline).foregroundStyle(.secondary).lineLimit(3);HStack{Button("Set A"){clearRoute();routeStart=i}.buttonStyle(.bordered);Button("Set B"){calculateRoute(i)}.buttonStyle(.bordered).disabled(startPoint == nil || routeStart == i);if routeEnd != nil {Text(routeBusy ? "Finding road…" : routePoints.isEmpty ? "No connected guide" : "Community road guide").font(.caption).foregroundStyle(.secondary)}};Button{toggle(p)}label:{Label(completed.contains(p.id) ? "Undo completion":"Mark complete",systemImage:completed.contains(p.id) ? "arrow.uturn.backward":"checkmark").font(.headline).frame(maxWidth:.infinity).padding(14).background(sunset,in:RoundedRectangle(cornerRadius:15)).foregroundStyle(.black)}}
+                        VStack(alignment:.leading,spacing:11){Capsule().fill(.white.opacity(0.28)).frame(width:35,height:4).frame(maxWidth:.infinity);HStack{Image(systemName:symbol(p)).font(.title2).foregroundStyle(pinColor(p));VStack(alignment:.leading){Text(p.name).font(.title2.bold());Text(p.area.isEmpty ? p.type.capitalized:p.area).foregroundStyle(.secondary).font(.subheadline)};Spacer();Button{selection=nil}label:{Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary).font(.title2)}};SitePhoto(place:p);if let picture=photo(p.id){Image(uiImage:picture).resizable().scaledToFill().frame(height:88).clipped().clipShape(RoundedRectangle(cornerRadius:10))};HStack{Button("Add photo"){photoTarget=p.id;choosePhoto=true}.fileImporter(isPresented:$choosePhoto,allowedContentTypes:[.image]){result in if case .success(let url)=result{attachPhoto(url)}};Spacer();Button{favorite(p)}label:{Label(favorites.contains(p.id) ? "Saved":"Save place",systemImage:favorites.contains(p.id) ? "bookmark.fill":"bookmark")}}.font(.caption);Text(p.desc).font(.subheadline).foregroundStyle(.secondary).lineLimit(3);HStack{Button("Set A"){clearRoute();routeStart=i}.buttonStyle(.bordered);Button("Set B"){calculateRoute(i)}.buttonStyle(.bordered).disabled(startPoint == nil || routeStart == i);if routeEnd != nil {Text(routeBusy ? "Finding road…" : routePoints.isEmpty ? "No connected guide" : "Community road guide").font(.caption).foregroundStyle(.secondary)}};Button{toggle(p)}label:{Label(completed.contains(p.id) ? "Undo completion":"Mark complete",systemImage:completed.contains(p.id) ? "arrow.uturn.backward":"checkmark").font(.headline).frame(maxWidth:.infinity).padding(14).background(sunset,in:RoundedRectangle(cornerRadius:15)).foregroundStyle(.black)}}
                             .padding(18).background(panel,in:RoundedRectangle(cornerRadius:26)).transition(.move(edge:.bottom).combined(with:.opacity))
                     }
                     MiniRadioBar(radio:radio,open:{showMusic=true})
-                    Button{showAttribution=true}label:{Text("Community map • CC BY 4.0 • preview").font(.caption2).foregroundStyle(.secondary).padding(6).background(night.opacity(0.8),in:Capsule())}
+                    Button{showAttribution=true}label:{Text("Open GTA 6 Map • CC BY 4.0").font(.caption2).foregroundStyle(.secondary).padding(6).background(night.opacity(0.8),in:Capsule())}
                 }.padding(15)
+            }
+            .sheet(item:$building){ b in
+                NavigationStack {
+                    List {
+                        Text(tilted ? "Community footprint • estimated height" : "Community footprint")
+                        ForEach(b.ids,id:\.self){ i in
+                            let p=world.points[i]
+                            VStack(alignment:.leading) {
+                                Button(p.name){building=nil;choose(i)}
+                                SitePhoto(place:p)
+                            }.buttonStyle(.borderless)
+                        }
+                        ForEach(0..<4,id:\.self){ n in
+                            let key=b.key+"-"+String(n)
+                            if let img=photo(key){Image(uiImage:img).resizable().scaledToFit()}
+                            Button(photo(key)==nil ? "Attach screenshot "+String(n+1):"Replace screenshot "+String(n+1)){photoTarget=key;choosePhoto=true}
+                        }
+                    }.navigationTitle("Building").toolbar{Button("Done"){building=nil}}
+                    .fileImporter(isPresented:$choosePhoto,allowedContentTypes:[.image]){if case .success(let url)=$0{attachPhoto(url)}}
+                }
             }
             .sheet(isPresented:$showFilters){NavigationStack{List{ForEach(types.filter { filterQuery.isEmpty || $0.localizedCaseInsensitiveContains(filterQuery) },id:\.self){type in Button{
                 if type=="All" { filters=["All"]; showFilters=false }
                 else if type=="None" { filters=[]; showFilters=false }
                 else { filters.remove("All"); if filters.contains(type){filters.remove(type)}else{filters.insert(type)} }
                 selection=nil
-            }label:{HStack{Text(type);Spacer();if filters.contains(type) || (type=="None" && filters.isEmpty){Image(systemName:"checkmark")}}}.accessibilityLabel(type)}}.safeAreaInset(edge:.bottom){Button("Done"){filterQuery="";showFilters=false}.font(.headline).frame(maxWidth:.infinity).padding(16).background(panel).accessibilityIdentifier("filterDone")}.searchable(text:$filterQuery).navigationTitle("Map filters")}}
+            }label:{HStack{Text(type);Spacer();if filters.contains(type) || (type=="None" && filters.isEmpty){Image(systemName:"checkmark")}}}.accessibilityLabel(type).accessibilityIdentifier("filter-"+type)}}.safeAreaInset(edge:.bottom){Button("Done"){filterQuery="";showFilters=false}.font(.headline).frame(maxWidth:.infinity).padding(16).background(panel).accessibilityIdentifier("filterDone")}.searchable(text:$filterQuery).navigationTitle("Map filters")}}
             .sheet(isPresented:$showSearch){NavigationStack{List{ForEach(Array(world.points.indices.filter{query.isEmpty || "\(world.points[$0].name) \(world.points[$0].area)".localizedCaseInsensitiveContains(query)}.prefix(150)),id:\.self){i in Button{showSearch=false;choose(i,recenter:true)}label:{VStack(alignment:.leading){Text(world.points[i].name);Text(world.points[i].area).font(.caption).foregroundStyle(.secondary)}}}}.searchable(text:$query).navigationTitle("Explore")}}
             .sheet(isPresented:$showTracker){NavigationStack{List{Picker("Tracker",selection:$trackerMode){Text("Missions").tag("Missions");Text("Collectibles").tag("Collectibles");Text("Saved").tag("Saved");Text("Pins").tag("Pins")}.pickerStyle(.segmented);ForEach(Array(world.points.indices.filter{i in let p=world.points[i];let category=p.type.lowercased();let match=trackerMode=="Saved" ? favorites.contains(p.id) : trackerMode=="Pins" ? p.kind=="personal" : trackerMode=="Missions" ? category.contains("mission") : category.contains("collectible");return match && (trackerQuery.isEmpty || p.name.localizedCaseInsensitiveContains(trackerQuery))}.prefix(300)),id:\.self){i in let p=world.points[i];HStack{Button{showTracker=false;choose(i,recenter:true)}label:{VStack(alignment:.leading){Text(p.name);Text(p.detailCategory).font(.caption).foregroundStyle(.secondary)}};Spacer();Button{toggle(p)}label:{Image(systemName:completed.contains(p.id) ? "checkmark.circle.fill":"circle")}.buttonStyle(.borderless)}}}.searchable(text:$trackerQuery).navigationTitle("Tracker").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){showTracker=false}}}}}
             .sheet(isPresented:$showProgress){NavigationStack{VStack(spacing:22){Text("\(completed.count)").font(.system(size:65,weight:.black,design:.rounded)).foregroundStyle(sunset);Text("Locations completed");ProgressView(value:Double(min(completed.count,world.points.count)),total:Double(max(1,world.points.count))).tint(aqua);Text("Saved locally • manual tracking").foregroundStyle(.secondary);Spacer()}.padding(24).navigationTitle("Your progress")}}
@@ -512,16 +619,16 @@ struct RadioSheet: View {
                         HStack{Text(time(scrubbing ? scrub:radio.elapsed));Spacer();Text(time(radio.duration))}.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }
                     HStack(spacing:26){Button{radio.shuffle.toggle()}label:{Image(systemName:"shuffle").foregroundStyle(radio.shuffle ? aqua:.secondary)}.accessibilityLabel("Shuffle");Button{radio.previous()}label:{Image(systemName:"backward.fill")}.accessibilityLabel("Previous track");Button{radio.toggle()}label:{Image(systemName:radio.playing ? "pause.circle.fill":"play.circle.fill").font(.system(size:58)).foregroundStyle(sunset)}.accessibilityLabel(radio.playing ? "Pause":"Play");Button{radio.next()}label:{Image(systemName:"forward.fill")}.accessibilityLabel("Next track");Button{radio.repeatTrack.toggle()}label:{Image(systemName:"repeat.1").foregroundStyle(radio.repeatTrack ? aqua:.secondary)}.accessibilityLabel("Repeat track")}.font(.title3).frame(maxWidth:.infinity).disabled(radio.tracks.isEmpty)
-                    HStack{Button{importing=true}label:{Label("Import audio",systemImage:"plus.circle.fill")}.accessibilityLabel("Import audio");Spacer();if radio.index != nil{Button("Change cover"){choosingCover=true}.fileImporter(isPresented:$choosingCover,allowedContentTypes:[.image]){result in if case .success(let url)=result{radio.cover(url)}}}}.buttonStyle(.bordered)
+                    HStack{Button{importing=true}label:{Label("Import audio",systemImage:"plus.circle.fill")}.accessibilityLabel("Import audio").accessibilityIdentifier("radioImport");Spacer();if radio.index != nil{Button("Change cover"){choosingCover=true}.fileImporter(isPresented:$choosingCover,allowedContentTypes:[.image]){result in if case .success(let url)=result{radio.cover(url)}}}}.buttonStyle(.bordered)
                     Text(radio.importing ? "Importing…" : "Drop audio or video here").font(.subheadline.weight(.medium)).frame(maxWidth:.infinity).padding(18).background(targeted ? aqua.opacity(0.25):panel,in:RoundedRectangle(cornerRadius:14)).onDrop(of:[UTType.fileURL.identifier,UTType.audio.identifier,UTType.movie.identifier],isTargeted:$targeted){radio.drop($0)}
                     HStack{Text("Queue").font(.headline);Spacer();Menu("Playlists"){Button("All media"){radio.startPlaylist(nil)};ForEach(radio.playlists.keys.sorted(),id:\.self){name in Button(name){radio.startPlaylist(name)}};Button("Save queue as playlist"){playlistName="";namingPlaylist=true}}.disabled(radio.tracks.isEmpty)}
                     if let name=radio.activePlaylist{Text("Playing playlist: "+name).font(.caption).foregroundStyle(aqua)}
                     ForEach(radio.tracks.indices,id:\.self){i in let track=radio.tracks[i]
-                        HStack{Button{radio.select(i)}label:{HStack{Image(systemName:radio.index==i ? "waveform":"music.note");Text(track.name).lineLimit(1);Spacer();Image(systemName:"play.fill")}}.foregroundStyle(radio.index==i ? aqua:.primary);if radio.index != i{Button{radio.remove(i)}label:{Image(systemName:"minus.circle")}.accessibilityLabel("Remove track")}}.padding(10).background(panel,in:RoundedRectangle(cornerRadius:10))
+                        HStack{Button{if radio.index==i{radio.toggle()}else{radio.select(i)}}label:{HStack{Image(systemName:radio.index==i ? "waveform":"music.note");Text(track.name).lineLimit(1);Spacer();Image(systemName:radio.index==i && radio.playing ? "pause.fill":"play.fill")}}.foregroundStyle(radio.index==i ? aqua:.primary);if radio.index != i{Button{radio.remove(i)}label:{Image(systemName:"minus.circle")}.accessibilityLabel("Remove track")}}.padding(10).background(panel,in:RoundedRectangle(cornerRadius:10))
                     }
                 }.padding(20)
             }.background(night).navigationTitle("Vice Radio").navigationBarTitleDisplayMode(.inline)
-            .toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}
+            .toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}.accessibilityIdentifier("radioDone")}}
             .fileImporter(isPresented:$importing,allowedContentTypes:[.audio,.movie,.video],allowsMultipleSelection:true){result in
                 switch result{case .success(let urls):radio.importFiles(urls);case .failure:radio.error="Could not import media."}
             }
@@ -537,7 +644,7 @@ struct MiniRadioBar:View{
     @State private var scrubbing=false
     var body:some View{
         VStack(spacing:2){
-            HStack(spacing:12){Button(action:open){HStack{CoverTile(artwork:radio.artwork).frame(width:44,height:44);VStack(alignment:.leading){Text(radio.title ?? "Vice Radio").font(.subheadline.bold()).lineLimit(1);Text(radio.title == nil ? "Drop or import music":radio.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)};Spacer()}}.buttonStyle(.plain);Button{radio.toggle()}label:{Image(systemName:radio.playing ? "pause.fill":"play.fill").font(.title3)}.disabled(radio.tracks.isEmpty)}
+            HStack(spacing:12){Button(action:open){HStack{CoverTile(artwork:radio.artwork).frame(width:44,height:44);VStack(alignment:.leading){Text(radio.title ?? "Your music").font(.subheadline.bold()).lineLimit(1);Text(radio.title == nil ? "Drop or import music":radio.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)};Spacer()}}.buttonStyle(.plain);Button{radio.toggle()}label:{Image(systemName:radio.playing ? "pause.fill":"play.fill").font(.title3)}.disabled(radio.tracks.isEmpty)}
             if radio.duration>0{HStack{if scrubbing{Text(String(format:"%d:%02d",Int(current)/60,Int(current)%60)).font(.caption2.monospacedDigit()).foregroundStyle(aqua)};Slider(value:Binding(get:{scrubbing ? current:min(radio.elapsed,radio.duration)},set:{current=$0}),in:0...max(1,radio.duration),onEditingChanged:{editing in if editing{current=radio.elapsed;scrubbing=true}else{radio.seekTo(current);scrubbing=false}}).tint(sunset).accessibilityLabel("Mini-player playback position")}}
         }.padding(10).background(targeted ? aqua.opacity(0.25):panel,in:RoundedRectangle(cornerRadius:16)).onDrop(of:[UTType.fileURL.identifier,UTType.audio.identifier,UTType.movie.identifier],isTargeted:$targeted){radio.drop($0)}
     }

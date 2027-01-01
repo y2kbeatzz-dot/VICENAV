@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  PREVIEW_TAG: v0.7.0-alpha.4
+  PREVIEW_TAG: v0.7.0-alpha.5
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -18,6 +18,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          repository: fbritoferreira/gta6
+          ref: 32f9e9e1b8ee8b47d18e18d5a0369f989e968343
+          path: leonida-source
+          persist-credentials: false
+          sparse-checkout: |
+            public/data
+            public/tiles/day/0
+            public/tiles/day/2
       - run: node native-preview/export-map.mjs
   android:
     runs-on: ubuntu-latest
@@ -41,6 +51,16 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: cargo install cargo-ndk --version 4.1.2 --locked
+      - uses: actions/checkout@v4
+        with:
+          repository: fbritoferreira/gta6
+          ref: 32f9e9e1b8ee8b47d18e18d5a0369f989e968343
+          path: leonida-source
+          persist-credentials: false
+          sparse-checkout: |
+            public/data
+            public/tiles/day/0
+            public/tiles/day/2
       - run: node native-preview/export-map.mjs
       - name: Compile shared Rust engine for all Android ABIs
         working-directory: native-preview/core
@@ -67,7 +87,7 @@ jobs:
             test -s "/tmp/vicenav-$abi.so"
           done
           mkdir -p release
-          cp "$APK" release/VICENAV-0.7.0-alpha.4.apk
+          cp "$APK" release/VICENAV-0.7.0-alpha.5.apk
       - uses: actions/upload-artifact@v4
         with:
           name: preview-android
@@ -84,6 +104,16 @@ jobs:
         with:
           targets: aarch64-apple-ios
       - run: brew install xcodegen
+      - uses: actions/checkout@v4
+        with:
+          repository: fbritoferreira/gta6
+          ref: 32f9e9e1b8ee8b47d18e18d5a0369f989e968343
+          path: leonida-source
+          persist-credentials: false
+          sparse-checkout: |
+            public/data
+            public/tiles/day/0
+            public/tiles/day/2
       - run: node native-preview/export-map.mjs
       - run: cargo build --release --target aarch64-apple-ios --manifest-path native-preview/core/Cargo.toml
       - name: Generate original app icon resources
@@ -110,7 +140,7 @@ jobs:
           fi
           cp -R "$APP" ../../release/Payload/
           cd ../../release
-          zip -qr VICENAV-0.7.0-alpha.4-unsigned.ipa Payload
+          zip -qr VICENAV-0.7.0-alpha.5-unsigned.ipa Payload
       - name: Test iPhone launch in native simulator
         working-directory: native-preview/ios
         run: |
@@ -159,4 +189,4 @@ jobs:
             echo "Prerelease already exists; not overwriting."
             exit 0
           fi
-          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.4 — Offline street detail" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "VICENAV 0.7.0-alpha.5 — Leonida Day & 3D buildings" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
