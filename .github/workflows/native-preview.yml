@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 env:
-  PREVIEW_TAG: v0.7.0
+  PREVIEW_TAG: v0.7.1
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -87,7 +87,7 @@ jobs:
             test -s "/tmp/vicenav-$abi.so"
           done
           mkdir -p release
-          cp "$APK" release/VICENAV-0.7.0.apk
+          cp "$APK" release/VICENAV-0.7.1.apk
       - uses: actions/upload-artifact@v4
         with:
           name: preview-android
@@ -140,7 +140,7 @@ jobs:
           fi
           cp -R "$APP" ../../release/Payload/
           cd ../../release
-          zip -qr VICENAV-0.7.0-unsigned.ipa Payload
+          zip -qr VICENAV-0.7.1-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: preview-ios
@@ -189,4 +189,4 @@ jobs:
             echo "Prerelease already exists; not overwriting."
             exit 0
           fi
-          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --latest=false --title "VICENAV 0.7.0 — Leonida Day & 3D buildings" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt
+          gh release create "$PREVIEW_TAG" --target "$GITHUB_SHA" --latest=false --title "VICENAV 0.7.1 — Leonida Day & 3D buildings" --notes-file native-preview/PRERELEASE.md release/*.apk release/*.ipa release/SHA256SUMS.txt

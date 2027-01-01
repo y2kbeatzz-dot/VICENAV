@@ -13,7 +13,7 @@ const count = names => detail.filter(b=>names.includes(b.name)).reduce((n,b)=>n+
 if(count(['building'])<2634 || count(['street','main','minor','highway'])!==6337) throw new Error('Missing offline detail');
 const base='leonida-source/public/';
 const readData=async key=>JSON.parse(await readFile(base+'data/'+key+'.json','utf8'));
-const [locations,places,categories,surface]=await Promise.all(['locations','places','categories','surface'].map(readData));
+const [locations,places,categories,surface,districts]=await Promise.all(['locations','places','categories','surface','districts'].map(readData));
 // Source grid: 256 / 2^z units per tile. Shared by markers, buildings and routes.
 const project = (x,y) => [x*1.65-66.27,y*1.65-318.565];
 const kinds = new Map(categories.kinds.map(c=>[c.key,c]));
@@ -24,7 +24,11 @@ const pins = points.map(p=>{
   const [x,y]=project(src.x,src.y), cat=kinds.get(src.kind);
   if(!cat || !Number.isFinite(x+y)) throw Error("Bad marker "+p.id);
   const shot=src.screenshot;
-  return {...p,x,y,kind:src.kind,name:src.name||p.name,desc:src.description||p.desc||'',
+  const district=districts.find(d=>d.rings.reduce((odd,r)=>odd!==contains(r,src.x,src.y),false))?.name || src.area?.split(',').pop()?.trim() || 'Other';
+  const tags=['District · '+district,'Category · '+cat.name];
+  if(src.type)tags.push((src.kind==='shop'?'Shop · ':'Type · ')+src.type);
+  if(shot) tags.push('Screenshots');
+  return {...p,tags,x,y,kind:src.kind,name:src.name||p.name,desc:src.description||p.desc||'',
     area:src.area||p.area||'',confidence:src.confidence||p.confidence||'',
     rgb:parseInt(cat.colour.slice(1),16),icon:cat.icon,
     shot:shot && /^screenshots\/[\w.-]+$/.test(shot)?'https://gta6.fbritoferreira.com/'+shot:''};
@@ -51,9 +55,26 @@ for(const f of surface.features.filter(f=>f.properties.layer==='building')){
       if(x>=left&&x<=right&&y>=top&&y<=bottom&&contains(ring,x,y)&&!poly.slice(1).some(h=>contains(h,(x+66.27)/1.65,(y+318.565)/1.65)))ids.push(i);
     }
     const rise=Math.min(4,0.45+Math.sqrt((right-left)*(bottom-top))*0.65);
-    buildings.push({ring: ring.flat(),rise,ids, key:'b-'+buildings.length});
+    const rings=poly.map((coords,n)=>{
+      const r=coords.map(([a,b])=>project(a,b));
+      const area=r.slice(1).reduce((sum,[x,y],i)=>sum+r[i][0]*y-r[i][1]*x,0);
+      if((area<0)!==(n>0))r.reverse();
+      return r.flat();
+    });
+    for(const i of ids)pins[i].tags.push('Inside buildings');
+    buildings.push({rings,cx:(left+right)/2,cy:(top+bottom)/2,radius:Math.hypot(right-left,bottom-top)/2,rise,ids, key:'b-'+buildings.length});
   }
 }
+for(const b of buildings){
+  if(!Number.isFinite(b.radius+b.cx+b.cy+b.rise)) throw Error('Invalid bounds');
+  for(const [i,r] of b.rings.entries()){
+    if(r.length<8 || r[0]!==r.at(-2) || r[1]!==r.at(-1))throw Error('Open ring '+b.key);
+    let area=0;
+    for(let j=2;j<r.length;j+=2)area+=r[j-2]*r[j+1]-r[j-1]*r[j];
+    if((i===0 && area<=0)||(i>0 && area>=0)) throw Error('Winding '+b.key);
+  }
+}
+if(!pins.some(p=>p.tags.includes("Screenshots")&&p.tags.includes("Inside buildings")&&p.tags.some(t=>t.startsWith("District · "))))throw Error("Missing filters");
 if(buildings.length<2634 || !pins.some(p=>p.shot))throw Error('Missing buildings or photos');
 console.log('Buildings',buildings.length,'with pins',buildings.filter(b=>b.ids.length).length,'screenshots',pins.filter(p=>p.shot).length);
 

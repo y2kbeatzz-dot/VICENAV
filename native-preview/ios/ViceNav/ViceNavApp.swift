@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct Place: Codable, Identifiable, Sendable {
     let id, name, type, kind, area, confidence, desc: String
     let x, y: Float
+    var tags:[String]? = nil
     var rgb: Int? = nil
     var icon: String? = nil
     var shot: String? = nil
@@ -67,11 +68,34 @@ struct DayTile: Decodable, Sendable {
     }
 }
 struct BlockModel:Decodable,Sendable,Identifiable {
-    let ring:[CGFloat], rise:CGFloat, ids:[Int], key:String
+    let rings:[[CGFloat]], cx:CGFloat, cy:CGFloat, radius:CGFloat, rise:CGFloat, ids:[Int], key:String
     var id:String {key}
 }
 struct BuildingFace {
     let model:BlockModel, depth:CGFloat, roof:Path, light:Path, dark:Path
+}
+struct ShotViewer:View {
+    let image:Image
+    @State private var expanded=false
+    @State private var zoom:CGFloat=1
+    var body:some View {
+        Button {zoom=1;expanded=true} label:{
+            image.resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:245)
+                .overlay(alignment:.bottomTrailing){Image(systemName:"arrow.up.left.and.arrow.down.right").padding(9).background(.black.opacity(0.65),in:Circle()).foregroundStyle(.white).padding(5)}
+        }.buttonStyle(.plain).accessibilityLabel("Enlarge screenshot")
+        .fullScreenCover(isPresented:$expanded){
+            ZStack(alignment:.topTrailing){
+                Color.black.ignoresSafeArea()
+                GeometryReader { geo in
+                    ScrollView([.horizontal,.vertical],showsIndicators:false){
+                        image.resizable().scaledToFit().frame(width:geo.size.width*zoom,height:geo.size.height*zoom)
+                            .onTapGesture(count:2){zoom=zoom==1 ? 2.5:1}
+                    }.simultaneousGesture(MagnificationGesture().onChanged{v in zoom=min(5,max(1,v))})
+                }
+                Button("Done"){expanded=false}.padding().background(.black.opacity(0.75),in:Capsule()).foregroundStyle(.white).padding()
+            }
+        }
+    }
 }
 struct SitePhoto:View {
     let place:Place
@@ -79,7 +103,7 @@ struct SitePhoto:View {
         if let path=place.shot,!path.isEmpty,let url=URL(string:path) {
             AsyncImage(url:url){ phase in
                 if let image=phase.image {
-                    Link(destination:url){image.resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:150)}
+                    ShotViewer(image:image)
                 } else if phase.error != nil { Link("View screenshot online",destination:url) }
                 else { ProgressView() }
             }.id(path)
@@ -132,13 +156,34 @@ struct NativeMap: View {
 
     private let roadSegments: [Float]
     private let categoryTypes: [String]
-    private let categoryMasks: [String:[UInt8]]
+    private let categoryMasks:[String:IndexSet]
+    private func visibleMask()->[UInt8] {
+        let all=IndexSet(integersIn:0..<world.points.count)
+        if filters.contains("All"){return [UInt8](repeating:1,count:world.points.count)}
+        var matched=filters.isEmpty ? IndexSet():all
+        let groups=Dictionary(grouping:filters){t in
+            if t=="Screenshots" || t=="Inside buildings"{return t}
+            return t.hasPrefix("District · ") ? "Area":"Kind"
+        }
+        for group in groups.values{
+            var subset=IndexSet()
+            for name in group{subset.formUnion(categoryMasks[name] ?? IndexSet())}
+            matched.formIntersection(subset)
+        }
+        var mask=[UInt8](repeating:0,count:world.points.count)
+        for i in matched {mask[i]=1}
+        return mask
+    }
     init(world: World,onAddPin:@escaping(Place)->Void) {
         self.world = world;self.onAddPin=onAddPin
         self.positions = world.points.flatMap { [$0.x, $0.y] }
-        let types = ["All","None"] + Set(world.points.map(\.detailCategory)).sorted()
-        self.categoryTypes = types
-        self.categoryMasks = Dictionary(uniqueKeysWithValues: types.map { type in (type, world.points.map { UInt8(type == "All" || $0.detailCategory == type ? 1 : 0) }) })
+        var masks=[String:IndexSet]()
+        for (i,p) in world.points.enumerated(){
+            for tag in (p.tags ?? [])+[p.detailCategory]{masks[tag,default:IndexSet()].insert(i)}
+        }
+        let first=["All","None","Screenshots","Inside buildings"]
+        self.categoryTypes=first+masks.keys.filter{!first.contains($0)}.sorted()
+        self.categoryMasks=masks
         self.landPath = Self.makePath(world.land, closed:true)
 
         self.roadSegments = world.roads.flatMap { line in zip(line,line.dropFirst()).flatMap { (a,b) in a.count>=2 && b.count>=2 ? [Float(a[0]),Float(a[1]),Float(b[0]),Float(b[1])] : [] } }
@@ -175,6 +220,7 @@ struct NativeMap: View {
     @State private var trackerQuery=""
     @State private var showPinDialog=false
     @State private var pinName=""
+    @State private var showBlocks=true
     @State private var building:BlockModel?
     @State private var choosePhoto=false
     @State private var photoTarget:String?
@@ -210,7 +256,7 @@ struct NativeMap: View {
         let dx=(abs(cos(a))*size.width+abs(sin(a))*size.height/pitchScale)/(2*s)
         let dy=(abs(sin(a))*size.width+abs(cos(a))*size.height/pitchScale)/(2*s)
         let p=positions
-        let mask = filters.contains("All") ? categoryMasks["All"]! : world.points.map { UInt8(filters.contains($0.detailCategory) ? 1 : 0) }
+        let mask = visibleMask()
         let capacity = p.count/2
         var out=[Int32](repeating:0,count:capacity)
         let n = p.withUnsafeBufferPointer { xy in mask.withUnsafeBufferPointer { m in out.withUnsafeMutableBufferPointer { o in
@@ -236,7 +282,7 @@ struct NativeMap: View {
         DispatchQueue.global(qos:.userInitiated).async{var out=[Float](repeating:0,count:segments.count+4);let capacity=out.count;let count=segments.withUnsafeBufferPointer{input in out.withUnsafeMutableBufferPointer{output in vicenav_road_path(input.baseAddress,segments.count,Float(a.x),Float(a.y),Float(b.x),Float(b.y),output.baseAddress,capacity)}};let result=stride(from:0,to:min(Int(count),capacity),by:2).compactMap{j in j+1<capacity ? CGPoint(x:CGFloat(out[j]),y:CGFloat(out[j+1])):nil};DispatchQueue.main.async{if routeEnd==i && startPoint==a{routePoints=result;routeBusy=false}}}
     }
     private func bounds(_ p:CGPoint)->CGPoint { CGPoint(x:min(1300,max(-100,p.x)),y:min(1100,max(-100,p.y))) }
-    private func choose(_ i:Int, recenter: Bool = false) { guard world.points.indices.contains(i) else { selection=nil; return }; let p=world.points[i]; selection=i; if recenter {center=CGPoint(x:CGFloat(p.x),y:CGFloat(p.y))}; UISelectionFeedbackGenerator().selectionChanged() }
+    private func choose(_ i:Int, recenter: Bool = false) { guard world.points.indices.contains(i) else { selection=nil; return }; let p=world.points[i]; selection=i; if recenter {zoom=max(zoom,24);center=CGPoint(x:CGFloat(p.x),y:CGFloat(p.y))}; UISelectionFeedbackGenerator().selectionChanged() }
     private func toggle(_ p:Place) { var c=completed; if c.contains(p.id){c.remove(p.id)}else{c.insert(p.id)}; completedData=(try? JSONEncoder().encode(c)) ?? Data(); UIImpactFeedbackGenerator(style:.light).impactOccurred() }
     private func glyph(_ type:String)->String { switch type.lowercased() {case "mission","missions":return "flag.fill";case "collectible","collectibles":return "diamond.fill";case "service","places":return "building.2.fill";case "vehicle":return "car.fill";case "activity","activities":return "star.fill";case "crime":return "exclamationmark.shield.fill";default:return "mappin"} }
     private func symbol(_ p:Place)->String {
@@ -256,31 +302,34 @@ struct NativeMap: View {
         }
     }
     private func faces(_ size:CGSize)->[BuildingFace] {
-        guard zoom >= 4 else{return []}
+        guard showBlocks,zoom >= 4 else{return []}
         let s=scale(size)
         var out=[BuildingFace]()
         for model in world.buildings {
-            let r=model.ring
-            let first=screen(r[0],r[1],size)
-            if !CGRect(origin:.zero,size:size).insetBy(dx:-50*s,dy:-50*s).contains(first){continue}
-            let h:CGFloat = tilted ? model.rise*s*0.815 : 0
+            let mid=screen(model.cx,model.cy,size)
+            let margin=(model.radius+model.rise)*s
+            if !CGRect(origin:.zero,size:size).insetBy(dx:-margin,dy:-margin).contains(mid){continue}
+            let h:CGFloat = tilted ? model.rise*s*0.815*min(1,(zoom-4)/5) : 0
             var roof=Path(), light=Path(), dark=Path()
-            var a=first, depth=first.y
-            roof.move(to:CGPoint(x:a.x,y:a.y-h))
-            for i in stride(from:2,to:r.count,by:2){
-                let b=screen(r[i],r[i+1],size)
-                let upper=CGPoint(x:b.x,y:b.y-h)
-                roof.addLine(to:upper)
-                depth=max(depth,b.y)
-                if h>0 {
-                    var wall=Path()
-                    wall.addLines([a,b,upper,CGPoint(x:a.x,y:a.y-h)])
-                    wall.closeSubpath()
-                    if (b.x-a.x)*(b.y-a.y)>0 {light.addPath(wall)} else {dark.addPath(wall)}
+            var depth=mid.y
+            for r in model.rings {
+                var a=screen(r[0],r[1],size)
+                roof.move(to:CGPoint(x:a.x,y:a.y-h))
+                for i in stride(from:2,to:r.count,by:2){
+                    let b=screen(r[i],r[i+1],size)
+                    let upper=CGPoint(x:b.x,y:b.y-h)
+                    roof.addLine(to:upper)
+                    depth=max(depth,b.y)
+                    if h>0 && b.x<a.x {
+                        var wall=Path()
+                        wall.addLines([a,b,upper,CGPoint(x:a.x,y:a.y-h)])
+                        wall.closeSubpath()
+                        if b.y<a.y {light.addPath(wall)} else {dark.addPath(wall)}
+                    }
+                    a=b
                 }
-                a=b
+                roof.closeSubpath()
             }
-            roof.closeSubpath()
             out.append(BuildingFace(model:model,depth:depth,roof:roof,light:light,dark:dark))
         }
         return out.sorted{$0.depth<$1.depth}
@@ -293,12 +342,22 @@ struct NativeMap: View {
             let rect=CGRect(x:t.x,y:t.y,width:t.size,height:t.size)
             if view.intersects(rect),let img=t.image(){layer.draw(Image(uiImage:img),in:rect.insetBy(dx:-0.015,dy:-0.015))}
         }
+        let visible=faces(size)
         if tilted {
-            for f in faces(size) {
+            for f in visible {
+                let offset=f.model.rise*scale(size)*min(1,(zoom-4)/5)
+                let shadow=f.roof.applying(CGAffineTransform(translationX:offset*0.34,y:offset*0.96))
+                ctx.fill(shadow,with:.color(.black.opacity(0.20)),style:FillStyle(eoFill:true))
+            }
+        }
+        for f in visible {
+            if tilted {
                 ctx.fill(f.dark,with:.color(Color(red:0.27,green:0.28,blue:0.42)))
                 ctx.fill(f.light,with:.color(Color(red:0.55,green:0.56,blue:0.69)))
-                ctx.fill(f.roof,with:.color(Color(red:0.86,green:0.84,blue:0.93)))
+                ctx.fill(f.roof,with:.color(Color(red:0.86,green:0.84,blue:0.93)),style:FillStyle(eoFill:true))
                 ctx.stroke(f.roof,with:.color(.black.opacity(0.45)),lineWidth:0.6)
+            } else {
+                ctx.stroke(f.roof,with:.color(.black.opacity(0.35)),lineWidth:0.7)
             }
         }
     }
@@ -370,7 +429,12 @@ struct NativeMap: View {
                     bearing=((rotationOrigin ?? bearing)+v.degrees).truncatingRemainder(dividingBy:360)
                 }.onEnded{_ in rotationOrigin=nil})
                 .simultaneousGesture(SpatialTapGesture().onEnded{ v in
-                    if tilted,let hit=faces(size).reversed().first(where:{$0.roof.contains(v.location) || $0.light.contains(v.location) || $0.dark.contains(v.location)}) {
+                    if let exact=indices(size).first(where:{ index in
+                        let p=world.points[Int(index)]
+                        let pt=screen(CGFloat(p.x),CGFloat(p.y),size)
+                        return hypot(pt.x-v.location.x,pt.y-v.location.y)<9
+                    }){choose(Int(exact));return}
+                    if let hit=faces(size).reversed().first(where:{$0.roof.contains(v.location,eoFill:true) || $0.light.contains(v.location) || $0.dark.contains(v.location)}) {
                         selection=nil;building=hit.model;return
                     }
                     let shown=indices(size);selection=nil; if let i=shown.min(by:{a,b in let p=world.points[Int(a)],q=world.points[Int(b)],s=screen(CGFloat(p.x),CGFloat(p.y),size),t=screen(CGFloat(q.x),CGFloat(q.y),size); return hypot(s.x-v.location.x,s.y-v.location.y)<hypot(t.x-v.location.x,t.y-v.location.y) }) {
@@ -388,8 +452,8 @@ struct NativeMap: View {
                     Spacer()
                     HStack {VStack(alignment:.leading,spacing:8){Button("Set center as A"){clearRoute();customStart=center};Button("Add pin here"){pinName="";showPinDialog=true}}.font(.caption).padding(8).background(panel,in:RoundedRectangle(cornerRadius:12));Spacer();VStack(spacing:8){Button{zoom=min(72,zoom*1.35)}label:{Image(systemName:"plus")};Button{zoom=max(0.35,zoom/1.35)}label:{Image(systemName:"minus")};Button{bearing=(bearing+45).truncatingRemainder(dividingBy:360)}label:{Image(systemName:"rotate.right")}.accessibilityLabel("Rotate map");Button{center=CGPoint(x:600,y:500);zoom=1;bearing=0;tilted=false}label:{Image(systemName:"location.north.line")}.accessibilityLabel("Reset map");Button{if !tilted && zoom<4 && selection==nil && startPoint==nil {center=CGPoint(x:686.5,y:432);zoom=44};tilted.toggle()}label:{Text(tilted ? "2D" : "3D").font(.caption.bold())}.accessibilityLabel("Toggle tilted map").accessibilityValue(Text(tilted ? "3D":"2D"))}.font(.title3.weight(.semibold)).buttonStyle(.borderless).padding(14).background(panel,in:RoundedRectangle(cornerRadius:22))}
                     if let i=selection, world.points.indices.contains(i) { let p=world.points[i]
-                        VStack(alignment:.leading,spacing:11){Capsule().fill(.white.opacity(0.28)).frame(width:35,height:4).frame(maxWidth:.infinity);HStack{Image(systemName:symbol(p)).font(.title2).foregroundStyle(pinColor(p));VStack(alignment:.leading){Text(p.name).font(.title2.bold());Text(p.area.isEmpty ? p.type.capitalized:p.area).foregroundStyle(.secondary).font(.subheadline)};Spacer();Button{selection=nil}label:{Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary).font(.title2)}};SitePhoto(place:p);if let picture=photo(p.id){Image(uiImage:picture).resizable().scaledToFill().frame(height:88).clipped().clipShape(RoundedRectangle(cornerRadius:10))};HStack{Button("Add photo"){photoTarget=p.id;choosePhoto=true}.fileImporter(isPresented:$choosePhoto,allowedContentTypes:[.image]){result in if case .success(let url)=result{attachPhoto(url)}};Spacer();Button{favorite(p)}label:{Label(favorites.contains(p.id) ? "Saved":"Save place",systemImage:favorites.contains(p.id) ? "bookmark.fill":"bookmark")}}.font(.caption);Text(p.desc).font(.subheadline).foregroundStyle(.secondary).lineLimit(3);HStack{Button("Set A"){clearRoute();routeStart=i}.buttonStyle(.bordered);Button("Set B"){calculateRoute(i)}.buttonStyle(.bordered).disabled(startPoint == nil || routeStart == i);if routeEnd != nil {Text(routeBusy ? "Finding road…" : routePoints.isEmpty ? "No connected guide" : "Community road guide").font(.caption).foregroundStyle(.secondary)}};Button{toggle(p)}label:{Label(completed.contains(p.id) ? "Undo completion":"Mark complete",systemImage:completed.contains(p.id) ? "arrow.uturn.backward":"checkmark").font(.headline).frame(maxWidth:.infinity).padding(14).background(sunset,in:RoundedRectangle(cornerRadius:15)).foregroundStyle(.black)}}
-                            .padding(18).background(panel,in:RoundedRectangle(cornerRadius:26)).transition(.move(edge:.bottom).combined(with:.opacity))
+                        ScrollView { VStack(alignment:.leading,spacing:11){Capsule().fill(.white.opacity(0.28)).frame(width:35,height:4).frame(maxWidth:.infinity);HStack{Image(systemName:symbol(p)).font(.title2).foregroundStyle(pinColor(p));VStack(alignment:.leading){Text(p.name).font(.title2.bold());Text(p.area.isEmpty ? p.type.capitalized:p.area).foregroundStyle(.secondary).font(.subheadline)};Spacer();Button{selection=nil}label:{Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary).font(.title2)}};SitePhoto(place:p);if let picture=photo(p.id){ShotViewer(image:Image(uiImage:picture))};HStack{Button("Add photo"){photoTarget=p.id;choosePhoto=true}.fileImporter(isPresented:$choosePhoto,allowedContentTypes:[.image]){result in if case .success(let url)=result{attachPhoto(url)}};Spacer();Button{favorite(p)}label:{Label(favorites.contains(p.id) ? "Saved":"Save place",systemImage:favorites.contains(p.id) ? "bookmark.fill":"bookmark")}}.font(.caption);Text(p.desc).font(.subheadline).foregroundStyle(.secondary).lineLimit(3);HStack{Button("Set A"){clearRoute();routeStart=i}.buttonStyle(.bordered);Button("Set B"){calculateRoute(i)}.buttonStyle(.bordered).disabled(startPoint == nil || routeStart == i);if routeEnd != nil {Text(routeBusy ? "Finding road…" : routePoints.isEmpty ? "No connected guide" : "Community road guide").font(.caption).foregroundStyle(.secondary)}};Button{toggle(p)}label:{Label(completed.contains(p.id) ? "Undo completion":"Mark complete",systemImage:completed.contains(p.id) ? "arrow.uturn.backward":"checkmark").font(.headline).frame(maxWidth:.infinity).padding(14).background(sunset,in:RoundedRectangle(cornerRadius:15)).foregroundStyle(.black)}}
+                            .padding(18)}.frame(maxHeight:size.height*0.53).background(panel,in:RoundedRectangle(cornerRadius:26)).transition(.move(edge:.bottom).combined(with:.opacity))
                     }
                     MiniRadioBar(radio:radio,open:{showMusic=true})
                     Button{showAttribution=true}label:{Text("Open GTA 6 Map • CC BY 4.0").font(.caption2).foregroundStyle(.secondary).padding(6).background(night.opacity(0.8),in:Capsule())}
@@ -408,14 +472,17 @@ struct NativeMap: View {
                         }
                         ForEach(0..<4,id:\.self){ n in
                             let key=b.key+"-"+String(n)
-                            if let img=photo(key){Image(uiImage:img).resizable().scaledToFit()}
+                            if let img=photo(key){ShotViewer(image:Image(uiImage:img))}
                             Button(photo(key)==nil ? "Attach screenshot "+String(n+1):"Replace screenshot "+String(n+1)){photoTarget=key;choosePhoto=true}
                         }
                     }.navigationTitle("Building").toolbar{Button("Done"){building=nil}}
                     .fileImporter(isPresented:$choosePhoto,allowedContentTypes:[.image]){if case .success(let url)=$0{attachPhoto(url)}}
                 }
             }
-            .sheet(isPresented:$showFilters){NavigationStack{List{ForEach(types.filter { filterQuery.isEmpty || $0.localizedCaseInsensitiveContains(filterQuery) },id:\.self){type in Button{
+            .sheet(isPresented:$showFilters){NavigationStack{List{
+                Toggle("Show building layer",isOn:$showBlocks)
+                Text("Choose any types, then narrow by district, screenshots or buildings.").font(.caption)
+                ForEach(types.filter { filterQuery.isEmpty || $0.localizedCaseInsensitiveContains(filterQuery) },id:\.self){type in Button{
                 if type=="All" { filters=["All"]; showFilters=false }
                 else if type=="None" { filters=[]; showFilters=false }
                 else { filters.remove("All"); if filters.contains(type){filters.remove(type)}else{filters.insert(type)} }

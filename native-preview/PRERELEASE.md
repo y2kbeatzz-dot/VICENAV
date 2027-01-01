@@ -1,4 +1,6 @@
-# VICENAV 0.7.0 — Leonida Day
+# VICENAV 0.7.1 — Leonida Day
+
+Tap any screenshot for a full-screen view. Pinch or double-tap to zoom. Search filters by district, shop or activity. Selected types combine, while Screenshots and Inside buildings narrow the results. Use Show building layer to toggle the additional outlines and extrusions. Building shadows and heights are illustrative. District filters use Open GTA 6 Map's approximate district polygons with a source area fallback.
 
 Install the Android Release APK directly or sign the unsigned iPhone Release IPA with Sideloadly. The APK uses the runner's debug signing key. If an installed preview has a different signing key, an in-place upgrade may fail. Back up local data before removing any app.
 
@@ -15,7 +17,7 @@ For a local build, mirror the workflow's sparse checkout into `leonida-source` b
 - Searchable independent location filters using the source IDs and kinds, including ATMs and gas stations. Multiple selections combine; All and None remain available.
 - Community road graph navigation with start/destination pins or the center of the map as a custom starting point. Only connected supplied road segments are used; off-road links are dotted and disconnected routes are reported rather than invented.
 - Name personal pins at the center and persist them locally. Save favorites and use dedicated mission, collectible, saved-place and personal-pin tracker lists. Add a location photo that you own or have permission to use.
-- No official Rockstar art, map images, models, icons or game screenshots are bundled. The 3D-like tilted perspective is not a true 3D terrain model. The community road guide is approximate, not verified in-game turn-by-turn routing. Official mission data is not available from the existing catalog; the mission list requires supplied mission records.
+- Open GTA 6 Map supplies the recolored base map. Online screenshots require connectivity. Routes are approximate and the mission list depends on available records.
 
 ## Vice Radio
 - Pick or drag your own audio and video files into the native player; accepted media is copied to app-local storage, not uploaded.

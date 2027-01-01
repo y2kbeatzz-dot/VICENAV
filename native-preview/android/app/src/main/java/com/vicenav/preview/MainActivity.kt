@@ -51,7 +51,7 @@ object NativeCore {
         return out.toIntArray()
     }
 }
-data class Place(val id:String,val name:String,val type:String,val kind:String,val area:String,val desc:String,val x:Float,val y:Float,val rgb:Int=0x66eeee,val icon:String="•",val shot:String="") {
+data class Place(val id:String,val name:String,val type:String,val kind:String,val area:String,val desc:String,val x:Float,val y:Float,val rgb:Int=0x66eeee,val icon:String="•",val shot:String="",val tags:List<String> = emptyList()) {
     val detailCategory:String get() {
         if(id.startsWith("gas-station-"))return "Gas stations"
         if(kind=="towatm"||id.startsWith("atm-")||id.startsWith("towable-atm-"))return "ATMs"
@@ -93,7 +93,12 @@ class DayTile(o:JSONObject){
 class Building(o:JSONObject){
     val key=o.getString("key")
     val rise=o.getDouble("rise").toFloat()
-    val ring=o.getJSONArray("ring").let{a->FloatArray(a.length()){a.getDouble(it).toFloat()}}
+    val cx=o.getDouble("cx").toFloat()
+    val cy=o.getDouble("cy").toFloat()
+    val radius=o.getDouble("radius").toFloat()
+    val rings=o.getJSONArray("rings").let{rows->List(rows.length()){i->
+        val a=rows.getJSONArray(i);FloatArray(a.length()){a.getDouble(it).toFloat()}
+    }}
     val ids=o.getJSONArray("ids").let{a->List(a.length()){a.getInt(it)}}
 }
 data class World(val tiles:List<DayTile>,val buildings:List<Building>,val detail:List<MapBatch>,val land:List<FloatArray>,val roads:List<FloatArray>,val labels:List<District>,val points:List<Place>) {
@@ -106,7 +111,7 @@ data class World(val tiles:List<DayTile>,val buildings:List<Building>,val detail
             val detail = data.getJSONArray("detail")
             val tiles=data.getJSONArray("tiles")
             val blocks=data.getJSONArray("buildings")
-            return World(List(tiles.length()){DayTile(tiles.getJSONObject(it))},List(blocks.length()){Building(blocks.getJSONObject(it))},List(detail.length()){ MapBatch(detail.getJSONObject(it)) },lines("land"),lines("roads"),List(l.length()){i->l.getJSONObject(i).let{District(it.optString("name"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat())}},List(p.length()){i->p.getJSONObject(i).let{Place(it.getString("id"),it.getString("name"),it.getString("type"),it.optString("kind"),it.optString("area"),it.optString("desc"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat(),it.getInt("rgb"),it.getString("icon"),it.optString("shot"))}})
+            return World(List(tiles.length()){DayTile(tiles.getJSONObject(it))},List(blocks.length()){Building(blocks.getJSONObject(it))},List(detail.length()){ MapBatch(detail.getJSONObject(it)) },lines("land"),lines("roads"),List(l.length()){i->l.getJSONObject(i).let{District(it.optString("name"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat())}},List(p.length()){i->p.getJSONObject(i).let{Place(it.getString("id"),it.getString("name"),it.getString("type"),it.optString("kind"),it.optString("area"),it.optString("desc"),it.getDouble("x").toFloat(),it.getDouble("y").toFloat(),it.getInt("rgb"),it.getString("icon"),it.optString("shot"),it.getJSONArray("tags").let{a->List(a.length()){j->a.getString(j)}})}})
         }
     }
 }
@@ -212,21 +217,45 @@ class MainActivity : Activity() {
         root.addView(bottom,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
         setContentView(root)
     }
+    private var showBlocks=true
     private fun updateFilters(){
         filterBar.removeAllViews()
-        val kinds=listOf("All","None")+world.points.map{it.detailCategory}.distinct().sorted()
+        val first=listOf("All","None","Screenshots","Inside buildings")
+        val kinds=first+(world.points.flatMap{it.tags+it.detailCategory}.toSet()-first.toSet()).sorted()
         filterBar.addView(action(if("All" in filters)"Filters" else if(filters.isEmpty())"None" else "${filters.size} filters"){
             val pending=filters.toMutableSet()
-            AlertDialog.Builder(this).setTitle("Map filters")
-                .setMultiChoiceItems(kinds.toTypedArray(),BooleanArray(kinds.size){kinds[it] in pending || (kinds[it]=="None" && pending.isEmpty())}){dialog,which,checked->
-                    val key=kinds[which]
-                    if(key=="All" && checked){pending.clear();pending.add("All")}
-                    else if(key=="None" && checked){pending.clear()}
-                    else if(key!="None"){pending.remove("All");if(checked)pending.add(key)else pending.remove(key)}
-                    else if(!checked)pending.remove(key)
-                    val list=(dialog as AlertDialog).listView
-                    for(i in kinds.indices)list.setItemChecked(i,kinds[i] in pending || (kinds[i]=="None" && pending.isEmpty()))
-                }.setPositiveButton("Apply"){_,_->filters=pending;selected=-1;map.setFilter(filters);detail.visibility=View.GONE;updateFilters()}
+            val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+            val layer=CheckBox(this).apply{text="Show building layer";isChecked=showBlocks}
+            val search=EditText(this).apply{hint="Search districts, shops and activities";isSingleLine=true}
+            val list=ListView(this).apply{choiceMode=ListView.CHOICE_MODE_MULTIPLE}
+            layout.addView(layer);layout.addView(search);layout.addView(list,LinearLayout.LayoutParams(-1,dp(325f)))
+            var visible=kinds
+            fun syncChecks(){
+                visible.forEachIndexed{i,t->list.setItemChecked(i,t in pending || (t=="None" && pending.isEmpty()))}
+            }
+            fun refresh(query:String){
+                visible=kinds.filter{it.contains(query,true)}
+                list.clearChoices()
+                list.adapter=ArrayAdapter(this,android.R.layout.simple_list_item_multiple_choice,visible)
+                syncChecks()
+            }
+            list.setOnItemClickListener{_,_,pos,_->
+                val key=visible[pos]
+                when(key){
+                    "All"->{pending.clear();pending.add("All")}
+                    "None"->pending.clear()
+                    else->{pending.remove("All");if(!pending.add(key))pending.remove(key)}
+                }
+                syncChecks()
+            }
+            search.addTextChangedListener(object:TextWatcher{
+                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){refresh(s.toString())}
+                override fun afterTextChanged(s:Editable?){}
+            })
+            refresh("")
+            AlertDialog.Builder(this).setTitle("Map filters").setView(layout)
+                .setPositiveButton("Apply"){_,_->filters=pending;selected=-1;showBlocks=layer.isChecked;map.showBlocks=showBlocks;map.setFilter(filters);detail.visibility=View.GONE;updateFilters()}
                 .setNegativeButton("Cancel",null).show()
         },LinearLayout.LayoutParams(-2,-2).apply{rightMargin=dp(7f)})
         filterBar.addView(action("♫ Radio"){radio()})
@@ -236,14 +265,47 @@ class MainActivity : Activity() {
     private var buildingDialog:AlertDialog?=null
     private var currentBuilding:Building?=null
     private val shots=java.util.concurrent.Executors.newFixedThreadPool(3)
+    private fun enlarge(image:ImageView){
+        image.setOnClickListener {
+            val picture=image.drawable ?: return@setOnClickListener
+            val dialog=android.app.Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+            val frame=FrameLayout(this)
+            val full=ImageView(this).apply{setImageDrawable(picture);scaleType=ImageView.ScaleType.FIT_CENTER}
+            frame.addView(full,FrameLayout.LayoutParams(-1,-1))
+            val pinch=ScaleGestureDetector(this,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                override fun onScale(detector:ScaleGestureDetector):Boolean{
+                    full.scaleX=(full.scaleX*detector.scaleFactor).coerceIn(1f,5f);full.scaleY=full.scaleX
+                    if(full.scaleX==1f){full.translationX=0f;full.translationY=0f}
+                    return true
+                }
+            })
+            val drag=GestureDetector(this,object:GestureDetector.SimpleOnGestureListener(){
+                override fun onDown(e:MotionEvent)=true
+                override fun onDoubleTap(e:MotionEvent):Boolean{
+                    full.scaleX=if(full.scaleX>1f)1f else 2.5f;full.scaleY=full.scaleX
+                    full.translationX=0f;full.translationY=0f;return true
+                }
+                override fun onScroll(start:MotionEvent?,e:MotionEvent,dx:Float,dy:Float):Boolean{
+                    if(!pinch.isInProgress){
+                        val x=full.width*(full.scaleX-1)/2;val y=full.height*(full.scaleY-1)/2
+                        full.translationX=(full.translationX-dx).coerceIn(-x,x)
+                        full.translationY=(full.translationY-dy).coerceIn(-y,y)
+                    };return true
+                }
+            })
+            frame.setOnTouchListener{_,e->pinch.onTouchEvent(e);drag.onTouchEvent(e);true}
+            frame.addView(action("Done"){dialog.dismiss()},FrameLayout.LayoutParams(-2,-2,Gravity.END or Gravity.TOP))
+            dialog.setContentView(frame);dialog.show()
+        }
+    }
     private fun screenshot(parent:LinearLayout,place:Place){
         if(!place.shot.startsWith("https://gta6.fbritoferreira.com/screenshots/"))return
         val image=ImageView(this).apply{
             contentDescription=place.name+" screenshot"
             scaleType=ImageView.ScaleType.FIT_CENTER
-            setOnClickListener{runCatching{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(place.shot)))}}
+            enlarge(this)
         }
-        parent.addView(image,LinearLayout.LayoutParams(-1,dp(130f)))
+        parent.addView(image,LinearLayout.LayoutParams(-1,dp(245f)))
         shots.execute {
             val bmp=runCatching{
                 java.net.URL(place.shot).openConnection().apply{connectTimeout=6000;readTimeout=9000}.getInputStream().use{BitmapFactory.decodeStream(it)}
@@ -264,7 +326,7 @@ class MainActivity : Activity() {
         repeat(4){n->
             val key=b.key+"-"+n
             val f=photoFile(key)
-            if(f.exists())box.addView(ImageView(this).apply{setImageBitmap(BitmapFactory.decodeFile(f.path))},LinearLayout.LayoutParams(-1,dp(150f)))
+            if(f.exists())box.addView(ImageView(this).apply{setImageBitmap(BitmapFactory.decodeFile(f.path));enlarge(this)},LinearLayout.LayoutParams(-1,dp(245f)))
             box.addView(action((if(f.exists())"Replace" else "Attach")+" screenshot "+(n+1)){
                 photoTarget=key
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE)},102)
@@ -281,7 +343,7 @@ class MainActivity : Activity() {
         header.addView(action("×"){select(-1)});detail.addView(header)
         detail.addView(text(p.area.ifBlank{p.type},14f,AQUA))
         screenshot(detail,p)
-        if(photoFile(p.id).exists()){detail.addView(ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setImageBitmap(BitmapFactory.decodeFile(photoFile(p.id).path))},LinearLayout.LayoutParams(-1,dp(90f)))}
+        if(photoFile(p.id).exists()){detail.addView(ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setImageBitmap(BitmapFactory.decodeFile(photoFile(p.id).path));enlarge(this)},LinearLayout.LayoutParams(-1,dp(245f)))}
         detail.addView(action("Add photo"){photoTarget=p.id;startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE)},102)})
         detail.addView(action(if(p.id in favorites)"★ Saved" else "☆ Save place"){if(!favorites.add(p.id))favorites.remove(p.id);getSharedPreferences("preview",MODE_PRIVATE).edit().putStringSet("favorites",favorites.toSet()).apply();select(i)})
         detail.addView(text(p.desc,14f,Color.LTGRAY).apply{setPadding(0,dp(10f),0,dp(10f));maxLines=3})
@@ -444,36 +506,49 @@ private class WorldView(context:Context,private val world:World,private val done
     private val hits=mutableListOf<Pair<Building,Region>>()
     private fun drawBuildings(canvas:Canvas,s:Float){
         hits.clear()
-        if(!tilted || zoom<4f)return
+        if(!showBlocks || zoom<4f)return
         val clip=Region(0,0,width,height)
-        val margin=50f*s
         val visible=world.buildings.filter{b->
-            val x=sx(b.ring[0],b.ring[1]);val y=sy(b.ring[0],b.ring[1])
+            val margin=(b.radius+b.rise)*s
+            val x=sx(b.cx,b.cy);val y=sy(b.cx,b.cy)
             x>= -margin && x<=width+margin && y>= -margin && y<=height+margin
-        }.sortedBy{b->(b.ring.indices step 2).maxOf{i->sy(b.ring[i],b.ring[i+1])}}
+        }.map{b->b to b.rings.first().let{r->(r.indices step 2).maxOf{i->sy(r[i],r[i+1])}}}.sortedBy{it.second}
+        val lift=if(tilted)s*((zoom-4)/5).coerceIn(0f,1f) else 0f
         p.style=Paint.Style.FILL
-        for(b in visible){
-            val h=if(tilted)b.rise*s*0.815f else 0f
-            val region=Region()
-            val roof=Path()
-            var x=sx(b.ring[0],b.ring[1]);var y=sy(b.ring[0],b.ring[1])
-            roof.moveTo(x,y-h)
-            for(i in 2 until b.ring.size step 2){
-                val u=sx(b.ring[i],b.ring[i+1]);val v=sy(b.ring[i],b.ring[i+1])
-                roof.lineTo(u,v-h)
-                if(tilted){
-                    val wall=Path().apply{moveTo(x,y);lineTo(u,v);lineTo(u,v-h);lineTo(x,y-h);close()}
-                    p.color=if((u-x)*(v-y)>0)0xff8c8fb0.toInt() else 0xff45476b.toInt()
-                    canvas.drawPath(wall,p)
-                    region.op(Region().apply{setPath(wall,clip)},Region.Op.UNION)
+        if(lift>0f)for((b,_) in visible){
+            val shadow=Path().apply{fillType=Path.FillType.EVEN_ODD}
+            for(r in b.rings){
+                for(i in r.indices step 2){
+                    val x=sx(r[i],r[i+1])+b.rise*lift*0.34f
+                    val y=sy(r[i],r[i+1])+b.rise*lift*0.145f
+                    if(i==0)shadow.moveTo(x,y)else shadow.lineTo(x,y)
                 }
-                x=u;y=v
+                shadow.close()
             }
-            roof.close()
-            if(tilted){
-                p.color=0xffdbd6ed.toInt();canvas.drawPath(roof,p)
-                p.style=Paint.Style.STROKE;p.strokeWidth=0.6f*d;p.color=0x77000000;canvas.drawPath(roof,p);p.style=Paint.Style.FILL
+            p.color=0x33000000;canvas.drawPath(shadow,p)
+        }
+        for((b,_) in visible){
+            val h=b.rise*lift*0.815f
+            val region=Region()
+            val roof=Path().apply{fillType=Path.FillType.EVEN_ODD}
+            for(r in b.rings){
+                var x=sx(r[0],r[1]);var y=sy(r[0],r[1])
+                roof.moveTo(x,y-h)
+                for(i in 2 until r.size step 2){
+                    val u=sx(r[i],r[i+1]);val v=sy(r[i],r[i+1])
+                    roof.lineTo(u,v-h)
+                    if(h>0 && u<x){
+                        val wall=Path().apply{moveTo(x,y);lineTo(u,v);lineTo(u,v-h);lineTo(x,y-h);close()}
+                        p.color=if(v<y)0xff8c8fb0.toInt() else 0xff45476b.toInt()
+                        canvas.drawPath(wall,p)
+                        region.op(Region().apply{setPath(wall,clip)},Region.Op.UNION)
+                    }
+                    x=u;y=v
+                }
+                roof.close()
             }
+            if(tilted){p.color=0xffdbd6ed.toInt();canvas.drawPath(roof,p)}
+            p.style=Paint.Style.STROKE;p.strokeWidth=0.7f*d;p.color=0x66000000;canvas.drawPath(roof,p);p.style=Paint.Style.FILL
             region.op(Region().apply{setPath(roof,clip)},Region.Op.UNION)
             if(!region.isEmpty)hits.add(b to region)
         }
@@ -484,8 +559,11 @@ private class WorldView(context:Context,private val world:World,private val done
         override fun onDown(e:MotionEvent)=true
         override fun onScroll(e1:MotionEvent?,e2:MotionEvent,dx:Float,dy:Float):Boolean{if(!multiTouch && !pinch.isInProgress && scale().isFinite() && scale()>0f && dx.isFinite() && dy.isFinite()){centerX=(centerX+(dx*cosA()+dy/pitch()*sinA())/scale()).coerceIn(-100f,1300f);centerY=(centerY+(-dx*sinA()+dy/pitch()*cosA())/scale()).coerceIn(-100f,1100f);invalidate()};return true}
         override fun onSingleTapUp(e:MotionEvent):Boolean{if(multiTouch)return true
-            for((block,area) in hits.asReversed())if(area.contains(e.x.toInt(),e.y.toInt())){onBuilding(block);performClick();return true}
             val id=indices.minByOrNull{val point=world.points[it];hypot(sx(point.x,point.y)-e.x,sy(point.x,point.y)-e.y)}
+            if(id!=null && hypot(sx(world.points[id].x,world.points[id].y)-e.x,sy(world.points[id].x,world.points[id].y)-e.y)<9*d){
+                onSelect(id);performClick();return true
+            }
+            for((block,area) in hits.asReversed())if(area.contains(e.x.toInt(),e.y.toInt())){onBuilding(block);performClick();return true}
             if(id!=null && hypot(sx(world.points[id].x,world.points[id].y)-e.x,sy(world.points[id].x,world.points[id].y)-e.y)<26*d)onSelect(id) else onSelect(-1);performClick();return true}
     })
     init{contentDescription="Offline map. Search locations from the main toolbar.";isClickable=true}
@@ -519,8 +597,23 @@ private class WorldView(context:Context,private val world:World,private val done
         if(!tilted && zoom<4 && selected<0 && routeA==null){centerX=686.5f;centerY=432f;zoom=44f}
         tilted=!tilted;invalidate()
     }
-    fun setFilter(kinds:Set<String>){mask=ByteArray(world.points.size){if("All" in kinds||world.points[it].detailCategory in kinds)1 else 0};selected=-1;invalidate()}
-    fun select(i:Int,recenter:Boolean=false){selected=if(i in world.points.indices)i else -1;if(selected>=0 && recenter){centerX=world.points[selected].x;centerY=world.points[selected].y};invalidate()}
+    var showBlocks=true
+    fun setFilter(kinds:Set<String>){
+        val districts=kinds.filter{it.startsWith("District · ")}.toSet()
+        val types=kinds-districts-setOf("Screenshots","Inside buildings")
+        mask=ByteArray(world.points.size){i->
+            val point=world.points[i]
+            val tags=point.tags
+            val ok="All" in kinds || (kinds.isNotEmpty() &&
+                (districts.isEmpty() || tags.any{it in districts}) &&
+                ("Screenshots" !in kinds || "Screenshots" in tags) &&
+                ("Inside buildings" !in kinds || "Inside buildings" in tags) &&
+                (types.isEmpty() || point.detailCategory in types || tags.any{it in types}))
+            if(ok)1 else 0
+        }
+        hits.clear();selected=-1;invalidate()
+    }
+    fun select(i:Int,recenter:Boolean=false){selected=if(i in world.points.indices)i else -1;if(selected>=0 && recenter){zoom=max(24f,zoom);centerX=world.points[selected].x;centerY=world.points[selected].y};invalidate()}
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas);canvas.drawColor(Color.rgb(20,31,46))
         val s=scale();if(!s.isFinite() || s<=0f)return
